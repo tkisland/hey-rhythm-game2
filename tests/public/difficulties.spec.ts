@@ -130,3 +130,18 @@ test('selects LOOK!! with the supplied video and 521-note normal chart', async (
   await expect(page.locator('#chart-info')).toHaveText('125 BPM · 521 NOTES');
   expect(await page.evaluate(() => (window as any).testVideo.options.videoId)).toBe('vibCuo-dj6c');
 });
+
+test('selects BABY BABY BABY with the supplied video and 667-note normal chart', async ({page}) => {
+  await page.goto('/');
+  await searchSongs(page, 'BABY BABY BABY');
+  const card = page.locator('[data-song="baby-baby-baby"]');
+  await expect(card.locator('.song-difficulty')).toHaveValue('normal');
+  await expect(card.locator('.song-meta')).toHaveText('200 BPM · 667 NOTES');
+  await card.locator('.song-play').click();
+  await expect(page).toHaveURL(/game\.html\?song=baby-baby-baby$/);
+  await expect(page.locator('#restart')).toBeEnabled();
+  await expect(page.locator('#song-title')).toHaveText('BABY BABY BABY');
+  await expect(page.locator('#song-difficulty')).toHaveText('ふつう');
+  await expect(page.locator('#chart-info')).toHaveText('200 BPM · 667 NOTES');
+  expect(await page.evaluate(() => (window as any).testVideo.options.videoId)).toBe('wBlGw7de43g');
+});

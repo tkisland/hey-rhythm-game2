@@ -1,3 +1,4 @@
+import baby001 from './charts/baby001.json';
 import look001 from './charts/look001.json';
 import yummy001 from './charts/yummy001.json';
 import yozora001 from './charts/yozora001.json';
@@ -11,12 +12,13 @@ import bscHard from './charts/bsc002-hard.json';
 import bsc002 from './charts/bsc002.json';
 import smg005 from './charts/smg005.json';
 import { copyChart, parseChart } from './chart-data';
-import { BISCUIT_CASE, DEFAULT_SONG, PLAYFUL_ROMANTIC, HAPPY_GO_ROUND, POJI_POJI_GO, YOZORA_WITH_YOU, HEY_YUMMY, LOOK } from './songs';
+import { BISCUIT_CASE, DEFAULT_SONG, PLAYFUL_ROMANTIC, HAPPY_GO_ROUND, POJI_POJI_GO, YOZORA_WITH_YOU, HEY_YUMMY, LOOK, BABY_BABY_BABY } from './songs';
 import type { Song } from './songs';
 import { DEFAULT_DIFFICULTY } from './difficulties';
 import type { Difficulty } from './difficulties';
 
 const charts = new Map([
+  ['baby001', parseChart(JSON.stringify(baby001), true, BABY_BABY_BABY)],
   ['look001', parseChart(JSON.stringify(look001), true, LOOK)],
   ['yummy001', parseChart(JSON.stringify(yummy001), true, HEY_YUMMY)],
   ['yozora001', parseChart(JSON.stringify(yozora001), true, YOZORA_WITH_YOU)],

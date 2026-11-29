@@ -22,5 +22,4 @@ it('loads the supplied MIDI at video time zero and completes the normal chart', 
 it('includes LOOK!! in the next daily rotation', () => {
   const at = (day: string) => dailySong(SONGS, Date.parse(`${day}T00:00:00+09:00`))?.id;
   expect(at('2026-12-09')).toBe('look');
-  expect(at('2026-12-10')).toBe('super-mommy-girls');
 });

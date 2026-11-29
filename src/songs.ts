@@ -71,8 +71,13 @@ export const LOOK: Song = {
   reading: 'るっく',
   videoId: 'vibCuo-dj6c', bpm: 125.000260417, startTime: 0, chartId: 'look001', publicDifficulties: ['normal'],
 };
+export const BABY_BABY_BABY: Song = {
+  id: 'baby-baby-baby', title: 'BABY BABY BABY', artist: 'Hey!Mommy!',
+  reading: 'べいびーべいびーべいびー',
+  videoId: 'wBlGw7de43g', bpm: 200, startTime: 1, chartId: 'baby001', publicDifficulties: ['normal'],
+};
 /** Register additional songs here; routing and storage use the stable ID. */
-export const SONGS: readonly Song[] = [DEFAULT_SONG, BISCUIT_CASE, PLAYFUL_ROMANTIC, HAPPY_GO_ROUND, POJI_POJI_GO, YOZORA_WITH_YOU, HEY_YUMMY, LOOK];
+export const SONGS: readonly Song[] = [DEFAULT_SONG, BISCUIT_CASE, PLAYFUL_ROMANTIC, HAPPY_GO_ROUND, POJI_POJI_GO, YOZORA_WITH_YOU, HEY_YUMMY, LOOK, BABY_BABY_BABY];
 export function findSong(id: string | null): Song | undefined {
   return id === null ? DEFAULT_SONG : SONGS.find(song => song.id === id);
 }
