@@ -77,7 +77,7 @@ test('invalid or unavailable preference storage keeps the default usable and doe
  });
  await page.goto('/');await expect(page.locator('#song-sort')).toHaveValue('title');
  await page.locator('#song-sort').selectOption('release-desc');await expect(page.locator('.song-name').first()).toHaveText('Happy Go Round');
- await page.reload();await expect(page.locator('#song-sort')).toHaveValue('title');await expect(page.locator('.song-name').first()).toHaveText('SUPER MOMMY GIRLS');
+ await page.reload();await expect(page.locator('#song-sort')).toHaveValue('title');await expect(page.locator('.song-name').first()).toHaveText('カラフルポップレジスタンス');
 });
 
 test('play buttons match difficulty heights and share the game start appearance without clipping its label',async({page})=>{
