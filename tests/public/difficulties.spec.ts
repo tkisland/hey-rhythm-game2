@@ -148,7 +148,6 @@ test('selects BABY BABY BABY with the supplied video and 667-note normal chart',
 
 test('selects カラフルポップレジスタンス and judges its first hold from video time zero', async ({page}) => {
   await page.clock.install();
-  await page.clock.pauseAt(new Date(Date.now() + 1000));
   await page.goto('/');
   await searchSongs(page, 'カラフルポップレジスタンス');
   const card = page.locator('[data-song="colorful-pop-resistance"]');
@@ -156,11 +155,12 @@ test('selects カラフルポップレジスタンス and judges its first hold 
   await expect(card.locator('.song-meta')).toHaveText('156 BPM · 577 NOTES');
   await card.locator('.song-play').click();
   await expect(page).toHaveURL(/game\.html\?song=colorful-pop-resistance$/);
-  await expect.poll(() => page.evaluate(() => (window as any).testVideo?.options.videoId)).toBe('6-DZ0J0YqE8');
-  await page.clock.runFor(100);
+  await expect(page.locator('#play-start')).toBeEnabled();
+  expect(await page.evaluate(() => (window as any).testVideo.options.videoId)).toBe('6-DZ0J0YqE8');
   await expect(page.locator('#song-title')).toHaveText('カラフルポップレジスタンス');
   await expect(page.locator('#song-difficulty')).toHaveText('ふつう');
   await expect(page.locator('#chart-info')).toHaveText('156 BPM · 577 NOTES');
+  await page.clock.pauseAt(new Date(Date.now() + 1000));
   await page.locator('#play-start').click();
   await expect.poll(() => page.evaluate(() => (window as any).testVideo.getPlayerState())).toBe(1);
   expect(await page.evaluate(() => (window as any).testVideo.getCurrentTime())).toBe(0);
