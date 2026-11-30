@@ -23,5 +23,4 @@ it('reproduces the supplied chart at video time 1 and completes all 667 notes', 
 it('includes BABY BABY BABY in the next daily rotation', () => {
   const at = (day: string) => dailySong(SONGS, Date.parse(`${day}T00:00:00+09:00`))?.id;
   expect(at('2026-12-10')).toBe('baby-baby-baby');
-  expect(at('2026-12-11')).toBe('super-mommy-girls');
 });

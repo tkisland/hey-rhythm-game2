@@ -76,8 +76,13 @@ export const BABY_BABY_BABY: Song = {
   reading: 'べいびーべいびーべいびー',
   videoId: 'wBlGw7de43g', bpm: 200, startTime: 1, chartId: 'baby001', publicDifficulties: ['normal'],
 };
+export const COLORFUL_POP_RESISTANCE: Song = {
+  id: 'colorful-pop-resistance', title: 'カラフルポップレジスタンス', artist: 'Hey!Mommy!',
+  reading: 'からふるぽっぷれじすたんす',
+  videoId: '6-DZ0J0YqE8', bpm: 156.000156, startTime: 0, chartId: 'colorfulpop001', publicDifficulties: ['normal'],
+};
 /** Register additional songs here; routing and storage use the stable ID. */
-export const SONGS: readonly Song[] = [DEFAULT_SONG, BISCUIT_CASE, PLAYFUL_ROMANTIC, HAPPY_GO_ROUND, POJI_POJI_GO, YOZORA_WITH_YOU, HEY_YUMMY, LOOK, BABY_BABY_BABY];
+export const SONGS: readonly Song[] = [DEFAULT_SONG, BISCUIT_CASE, PLAYFUL_ROMANTIC, HAPPY_GO_ROUND, POJI_POJI_GO, YOZORA_WITH_YOU, HEY_YUMMY, LOOK, BABY_BABY_BABY, COLORFUL_POP_RESISTANCE];
 export function findSong(id: string | null): Song | undefined {
   return id === null ? DEFAULT_SONG : SONGS.find(song => song.id === id);
 }
