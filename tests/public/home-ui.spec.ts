@@ -49,11 +49,11 @@ test('compact cards use video thumbnails with equal touch targets and survive mi
 
 test('sorts by reading and release date, preserves selection and filtering, and remembers the preference',async({page})=>{
  const order=()=>page.locator('.song-name').allTextContents();
- const titleOrder=['SUPER MOMMY GIRLS','Happy Go Round','ビスケットケース','PLAYFUL ROMANTIC','BABY BABY BABY','Hey!Yummy!','POJI POJI GO','夜空ウィズユー','LOOK!!'];
+ const titleOrder=['カラフルポップレジスタンス','SUPER MOMMY GIRLS','Happy Go Round','ビスケットケース','PLAYFUL ROMANTIC','BABY BABY BABY','Hey!Yummy!','POJI POJI GO','夜空ウィズユー','LOOK!!'];
  const oldest=['ビスケットケース','SUPER MOMMY GIRLS','POJI POJI GO','PLAYFUL ROMANTIC','夜空ウィズユー','Happy Go Round'];
  await page.goto('/');await expect(page.locator('#song-sort')).toHaveValue('title');await expect.poll(order).toEqual(titleOrder);
  const smg=page.locator('[data-song="super-mommy-girls"]');await smg.locator('.song-difficulty').selectOption('easy');
- const unknown=['BABY BABY BABY','Hey!Yummy!','LOOK!!'];
+ const unknown=['カラフルポップレジスタンス','BABY BABY BABY','Hey!Yummy!','LOOK!!'];
  await page.locator('#song-sort').selectOption('release-asc');await expect.poll(order).toEqual([...oldest,...unknown]);
  await expect(smg.locator('.song-difficulty')).toHaveValue('easy');await expect(smg.locator('.song-play')).toHaveCount(0);
  await page.locator('#song-search-toggle').click();await page.locator('#song-search').fill('go');
@@ -77,7 +77,7 @@ test('invalid or unavailable preference storage keeps the default usable and doe
  });
  await page.goto('/');await expect(page.locator('#song-sort')).toHaveValue('title');
  await page.locator('#song-sort').selectOption('release-desc');await expect(page.locator('.song-name').first()).toHaveText('Happy Go Round');
- await page.reload();await expect(page.locator('#song-sort')).toHaveValue('title');await expect(page.locator('.song-name').first()).toHaveText('SUPER MOMMY GIRLS');
+ await page.reload();await expect(page.locator('#song-sort')).toHaveValue('title');await expect(page.locator('.song-name').first()).toHaveText('カラフルポップレジスタンス');
 });
 
 test('play buttons match difficulty heights and share the game start appearance without clipping its label',async({page})=>{

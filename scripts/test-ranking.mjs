@@ -16,7 +16,8 @@ const temporary=mkdtempSync(join(tmpdir(),'rhythm-ranking-'));
 const env={...process.env,DOCKER_CONFIG:process.env.DOCKER_CONFIG || join(tmpdir(),'rhythm-docker')};
 for(const key of ['http_proxy','https_proxy','no_proxy'])if(!env[key] && env[key.toUpperCase()])env[key]=env[key.toUpperCase()];
 const docker=(args,options={})=>execFileSync('docker',args,{env,encoding:'utf8',stdio:['pipe','pipe','pipe'],...options});
-const sql=text=>docker(['exec','-i','--env','MYSQL_PWD=rhythm_root_pass',mysql,'mysql','-uroot','rhythm'],{input:text});
+// The image's temporary initialization server exposes a socket but does not accept TCP.
+const sql=text=>docker(['exec','-i','--env','MYSQL_PWD=rhythm_root_pass',mysql,'mysql','--protocol=TCP','--host=127.0.0.1','-uroot','rhythm'],{input:text});
 const hash=text=>createHash('sha256').update(text).digest('hex');
 const base='http://127.0.0.1:4194/rhythm/api/ranking.php';
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
