@@ -16,6 +16,6 @@
 node scripts/midi-to-chart.mjs charts/source/game-PLAYFUL.mid charts/source/game-PLAYFUL.config.json src/charts/playful001.json
 ```
 
-通常プレイ・見本プレイ・管理者エディター・ランキング・結果共有には既存の共通機能を使います。ランキングの権威譜面はビルド時に `api/catalog.json` へ組み込まれ、初回プレイ時に曲・難易度別のボードが作成されます。今回の追加専用のSQLやFirebaseルールの変更は不要です。
+通常プレイ・お手本プレイ・管理者エディター・ランキング・結果共有には既存の共通機能を使います。ランキングの権威譜面はビルド時に `api/catalog.json` へ組み込まれ、初回プレイ時に曲・難易度別のボードが作成されます。今回の追加専用のSQLやFirebaseルールの変更は不要です。
 
 ビルドが完了した同一の `rhythm-site` 一式をFTPで `/rhythm/` へ更新します。HTML・JSだけでなく `api/catalog.json` も含めて更新し、既存ページは再読み込みしてください。既存曲の譜面・開始位置・記録は変更しません。実際の動画との同期は、反映後に実機で確認してください。

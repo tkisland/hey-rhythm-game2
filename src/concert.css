@@ -18,6 +18,19 @@
 .game-page .judgement-label { font-family:"RocknRoll One",sans-serif; font-size:clamp(10px,2.8vw,14px); }
 .game-page .judgement-error { color:var(--muted); }
 .game-page .game #control-status { bottom:18px; color:var(--muted); font-size:9px; }
+.game-page .game #control-status.demo-playing {
+  bottom:12px;
+  width:max-content;
+  margin-inline:auto;
+  padding:0 10px;
+  border:1px solid var(--lime);
+  border-radius:6px;
+  background:var(--surface-inset);
+  color:var(--lime);
+  font-size:14px;
+  font-weight:700;
+  line-height:22px;
+}
 @media (min-width:761px) and (hover:hover) and (min-height:501px) {
   .game-page #app { max-width:1000px; padding-left:16px; padding-right:16px; }
   .game-page .live-layout { grid-template-columns:minmax(0,1fr) 280px; gap:18px; }

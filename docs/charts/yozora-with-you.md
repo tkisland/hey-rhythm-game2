@@ -15,7 +15,7 @@
 node scripts/midi-to-chart.mjs charts/source/game-YOZORAWITHYOU.mid charts/source/game-YOZORAWITHYOU.config.json src/charts/yozora001.json
 ```
 
-曲カタログへ登録することで、選曲・見本プレイ・管理者編集・ランキング・結果共有の共通機能を使います。ランキング用の譜面・ハッシュはビルド時に `api/catalog.json` に組み込まれます。専用SQL・Firebaseルールの追加は不要です。
+曲カタログへ登録することで、選曲・お手本プレイ・管理者編集・ランキング・結果共有の共通機能を使います。ランキング用の譜面・ハッシュはビルド時に `api/catalog.json` に組み込まれます。専用SQL・Firebaseルールの追加は不要です。
 
 mainへのマージ後はGitHub Pagesで確認できます。本番サイトへは同じビルドの `rhythm-site` 全体を `api/catalog.json`・`.htaccess` を含めてFTP更新してください。開始位置は仮指定のため、実動画との同期を実機で確認し、必要なら管理者画面の開始位置調整で合わせてください。
 
