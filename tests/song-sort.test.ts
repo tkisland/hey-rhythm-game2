@@ -5,12 +5,13 @@ const titles=(mode:Parameters<typeof sortSongs>[1])=>sortSongs(SONGS,mode).map(s
 afterEach(()=>vi.unstubAllGlobals());
 it('orders the catalog by the supplied Japanese readings without changing catalog order',()=>{
  const before=[...SONGS];
- expect(titles('title')).toEqual(['カラフルポップレジスタンス','SUPER MOMMY GIRLS','Happy Go Round','ビスケットケース','PLAYFUL ROMANTIC','BABY BABY BABY','Hey!Yummy!','POJI POJI GO','夜空ウィズユー','LOOK!!']);
+ expect(titles('title')).toEqual(['カラフルポップレジスタンス','SUPER MOMMY GIRLS','Happy Go Round','ビスケットケース','PLAYFUL ROMANTIC','BABY BABY BABY','Hey!Yummy!','POJI POJI GO','MAGNET','夜空ウィズユー','LOOK!!']);
  expect(SONGS).toEqual(before);
 });
 it('orders all songs by their official first release dates',()=>{
  const releases=[
   ['LOOK!!','2022-01-28'],
+  ['MAGNET','2022-02-25'],
   ['ビスケットケース','2022-07-08'],
   ['SUPER MOMMY GIRLS','2024-09-01'],
   ['Hey!Yummy!','2025-07-07'],

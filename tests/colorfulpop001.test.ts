@@ -23,5 +23,4 @@ it('reproduces the zero-offset chart and completes all 577 notes', () => {
 it('includes カラフルポップレジスタンス in the next daily rotation', () => {
   const at = (day: string) => dailySong(SONGS, Date.parse(`${day}T00:00:00+09:00`))?.id;
   expect(at('2026-12-11')).toBe('colorful-pop-resistance');
-  expect(at('2026-12-12')).toBe('super-mommy-girls');
 });

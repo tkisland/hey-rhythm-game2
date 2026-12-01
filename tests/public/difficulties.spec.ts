@@ -171,3 +171,25 @@ test('selects カラフルポップレジスタンス and judges its first hold 
   await page.keyboard.up('s');
   await expect(firstJudgement).toHaveText('PERFECT');
 });
+
+test('selects MAGNET and judges the first note at 4.5 seconds', async ({page}) => {
+  await installVideoTestClock(page);
+  await page.goto('/');
+  await searchSongs(page, 'MAGNET');
+  const card = page.locator('[data-song="magnet"]');
+  await expect(card.locator('.song-difficulty')).toHaveValue('normal');
+  await expect(card.locator('.song-meta')).toHaveText('143 BPM · 630 NOTES');
+  await card.locator('.song-play').click();
+  await expect(page).toHaveURL(/game\.html\?song=magnet$/);
+  await expect(page.locator('#play-start')).toBeEnabled();
+  await expect(page.locator('#song-title')).toHaveText('MAGNET');
+  await expect(page.locator('#song-difficulty')).toHaveText('ふつう');
+  expect(await page.evaluate(() => (window as any).testVideo.options.videoId)).toBe('1U2GKdo1yMI');
+  await page.clock.pauseAt(new Date(Date.now() + 1000));
+  await page.locator('#play-start').click();
+  await expect.poll(() => page.evaluate(() => (window as any).testVideo.getPlayerState())).toBe(1);
+  expect(await page.evaluate(() => (window as any).testVideo.getCurrentTime())).toBe(0);
+  await page.clock.runFor(4500);
+  await page.keyboard.press('l');
+  await expect(page.locator('#judgement-5 .judgement-label')).toHaveText('PERFECT');
+});
