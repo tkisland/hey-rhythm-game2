@@ -19,13 +19,15 @@
 }
 #play-start {
   position:absolute;
-  bottom:calc(100% - var(--pad-hit-top,calc(100% - 104px)) + 8px);
+  z-index:1;
+  bottom:calc(100% - var(--start-clearance-top,calc(100% - 144px)) + 8px);
   left:16px;
   right:16px;
   padding:8px 12px;
   font-size:clamp(14px,4vw,18px);
   pointer-events:auto;
 }
+#play-start:not([hidden]) ~ .lane-buttons .lane-judgement { visibility:hidden; }
 .song-actions .primary-play { height:48px; padding:8px 10px; }
 .song-actions .difficulty-choice { height:48px; min-height:48px; }
 .song-actions .song-difficulty { height:48px; min-height:48px; }

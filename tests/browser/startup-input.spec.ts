@@ -31,11 +31,12 @@ test('the start button and all six pads stay reachable on small and landscape sc
     await page.setViewportSize({ width, height }); await page.evaluate(() => scrollTo(0, 0));
     await expect.poll(() => page.evaluate(() => {
       const start = document.querySelector('#play-start')!;
-      const pads = [...document.querySelectorAll('.lane-button')];
+      const pads = [...document.querySelectorAll('.game .lane-button')];
+      const receptors = [...document.querySelectorAll('.game .lane-receptor')];
       const startRect = start.getBoundingClientRect();
-      const firstPad = pads[0].getBoundingClientRect();
-      const gap = firstPad.top - startRect.bottom;
-      if (startRect.height < 44 || gap < 0 || gap > 16 || startRect.top < 0) return false;
+      const controlsTop = Math.min(...[...pads, ...receptors].map(node => node.getBoundingClientRect().top));
+      const gap = controlsTop - startRect.bottom;
+      if (startRect.height < 48 || gap < 7 || gap > 9 || startRect.top < 0 || startRect.bottom > innerHeight) return false;
       const hit = (node: Element, x: number, y: number) => node.contains(document.elementFromPoint(x, y));
       const bothThumbsReach = [pads[1], pads[4]].every(node => {
         const pad = node.getBoundingClientRect();

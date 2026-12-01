@@ -61,8 +61,11 @@ export function bindTargets(canvas: HTMLCanvasElement, elements: HTMLElement[]):
     const firstPad = field.pads[0], firstTarget = field.targets[0];
     const padTop = firstPad.y - firstPad.height / 2;
     const hitExtra = Math.min(32, Math.max(0, padTop - firstTarget.y - firstTarget.height / 2 - 4));
-    // Keep the start button clear of the extended touch area above the pads.
-    canvas.parentElement!.style.setProperty('--pad-hit-top', `${padTop - hitExtra}px`);
+    // End the start button above both the judgment marks and the pad hit area.
+    if (field.sharedVenue) {
+      const receptorTop = firstTarget.y - firstTarget.height / 2;
+      canvas.parentElement!.style.setProperty('--start-clearance-top', `${Math.min(receptorTop, padTop - hitExtra)}px`);
+    }
     // End the visible concert frame just below the console; browser clearance stays outside it.
     canvas.parentElement!.style.setProperty('--frame-bottom', `${firstPad.y + firstPad.height / 2 + 14}px`);
     elements.forEach((element, lane) => {

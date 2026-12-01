@@ -27,6 +27,9 @@ test('the result displays base, both bonuses and their total, and replay clears 
   await page.clock.runFor(1700);
   await expect(page.locator('#result')).toBeVisible();
   await expect(page.locator('#result-message')).toHaveText('伝説のLIVE！');
+  await expect(page.locator('.result-headline span')).toHaveText(['合計スコア', '最大コンボ']);
+  await expect(page.locator('#result-combo')).toHaveText('22');
+  await expect(page.locator('#result-counts strong')).toHaveText(['22', '0', '0', '0']);
   await expect(page.locator('#result-base-score')).toHaveText('1,000,000');
   await expect(page.locator('#result-combo-bonus')).toHaveText('＋10,909');
   await expect(page.locator('#result-special-bonus')).toHaveText('＋1,050');

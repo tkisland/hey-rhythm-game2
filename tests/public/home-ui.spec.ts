@@ -24,9 +24,12 @@ test('search is opt-in, keyboard accessible and closing it restores the whole li
 });
 test('compact cards use video thumbnails with equal touch targets and survive missing artwork',async({page})=>{
  await page.goto('/');
+ await expect(page.getByRole('heading',{name:'曲を選ぶ'})).toBeVisible();
  await expect(page.locator('.song-card')).toHaveCount(SONGS.length);
  for(const song of SONGS){
   const card=page.locator(`[data-song="${song.id}"]`),img=card.locator('img');
+  await expect(card.getByRole('heading')).toHaveText(song.title);
+  await expect(card.locator('.song-artist')).toHaveCount(song.artist==='Hey!Mommy!' ? 0 : 1);
   await expect(img).toHaveAttribute('src',`https://i.ytimg.com/vi/${song.videoId}/mqdefault.jpg`);
   await expect(img).toHaveAttribute('loading','lazy');await expect(img).toHaveAttribute('alt','');
   await expect(card.locator('.song-meta')).not.toContainText('6 LANES');

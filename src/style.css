@@ -111,17 +111,20 @@ input[type="number"] { display:block; width:100%; background:var(--surface-inset
 input[type="checkbox"] { accent-color:var(--accent); width:16px; height:16px; }
 .result { margin:14px 0 0; border-color:var(--border); background:var(--surface); }
 .result h2 { font-size:19px; margin-top:8px; }
-.result-headline { display:flex; align-items:baseline; gap:9px; margin:12px 0; flex-wrap:wrap; }
-#result-score { color:var(--yellow); font-size:36px; }
-.result-headline > span { color:var(--muted); font-size:10px; }
-#result-combo { margin-left:auto; color:var(--accent); }
+.result-headline { display:flex; align-items:end; justify-content:space-between; flex-wrap:wrap; gap:8px 16px; margin:12px 0; font-variant-numeric:tabular-nums; }
+.result-headline > div { display:grid; gap:2px; }
+.result-headline > div:last-child { text-align:right; }
+.result-headline span { color:var(--muted); font-size:11px; }
+#result-score { color:var(--yellow); font-size:36px; line-height:1.15; }
+#result-combo { color:var(--text); font-size:20px; line-height:1.15; }
 .result-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }
 .result-actions .restart-button { display:inline-flex; align-items:center; justify-content:center; min-height:44px; }
 .result-actions .result-share { background:var(--surface-inset); color:#fff; border:1px solid var(--border); text-decoration:none; }
-.result-counts { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
-.result-counts div { display:flex; flex-direction:column; gap:7px; padding:10px 5px; background:var(--tint); border-radius:4px; text-align:center; }
-.result-counts span { font-size:8px; letter-spacing:1px; color:var(--muted); }
-.result-counts strong { font-size:19px; }
+.result-counts { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); padding:8px 0; border-block:1px solid var(--border); text-align:center; }
+.result-counts div { display:grid; gap:2px; }
+.result-counts div + div { border-inline-start:1px solid var(--border); }
+.result-counts span { font-size:10px; color:var(--muted); }
+.result-counts strong { font-size:17px; font-variant-numeric:tabular-nums; }
 .result-counts [data-kind="PERFECT"] span { color:var(--yellow); }
 .result-counts [data-kind="GREAT"] span { color:var(--lime); }
 .result-counts [data-kind="GOOD"] span { color:var(--white); }
@@ -303,24 +306,20 @@ footer p { font-size:9px; line-height:1.7; margin:0; text-align:right; }
 
 .difficulty-badge { font-size:11px; color:var(--accent); }
 
-.result-breakdown { margin:12px 0; padding:10px 12px; background:var(--tint); border-radius:6px; font-size:12px; }
+.result-breakdown { margin:12px 0; border-top:1px solid var(--border); font-size:12px; }
 .result-breakdown > div { display:flex; justify-content:space-between; align-items:baseline; gap:12px; padding:5px 0; }
 .result-breakdown dt { color:var(--text); }
 .result-breakdown small { font-size:10px; color:var(--muted); }
-.result-breakdown dd { margin:0; color:var(--yellow); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.result-breakdown dd { margin:0; color:var(--text); text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .score-help { margin:10px 0; color:var(--muted); font-size:11px; line-height:1.7; }
 .score-help summary { cursor:pointer; }
 
 /* Keep the result and registration in the viewport, independently of stage height. */
 .game-page .result { top:max(8px,env(safe-area-inset-top)); left:50%; width:min(600px,calc(100% - 16px)); max-height:calc(100dvh - max(8px,env(safe-area-inset-top)) - max(8px,env(safe-area-inset-bottom))); }
-.game-page .result .panel-heading .eyebrow { margin:0 0 3px; }
 .game-page .result h2 { margin:0; font-size:19px; }
 .result .difficulty-badge { margin:4px 0; }
-.result-headline { margin:6px 0; }
-.result-breakdown { margin:6px 0; padding:6px 10px; }
+.result-breakdown { margin:8px 0; padding-top:4px; }
 .result-breakdown > div { padding:3px 0; }
-.result-counts div { padding:7px 4px; gap:3px; }
-.result-counts strong { font-size:17px; }
 .result-actions { margin-top:8px; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
 .result-actions .restart-button { padding:8px 4px; min-width:0; text-align:center; font-size:11px; }
 .result .score-help { margin:6px 0 0; }
@@ -328,8 +327,6 @@ footer p { font-size:9px; line-height:1.7; margin:0; text-align:right; }
 @media (max-width:480px) {
   .game-page .result { padding:12px; }
   .game-page .result h2 { font-size:17px; }
-  .game-page .result .panel-heading .eyebrow { display:none; }
   #result-score { font-size:30px; }
-  .result-headline { gap:6px; }
-  #result-combo { font-size:10px; }
+  #result-combo { font-size:18px; }
 }
