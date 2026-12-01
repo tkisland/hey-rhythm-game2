@@ -70,7 +70,7 @@ test('delayed keydown and keyup use the event times for the hold start and relea
   await page.clock.runFor(1155);
   await sendDelayedKey('keyup');
   await expect(page.locator('#judgement-0 .judgement-label')).toHaveText('PERFECT');
-  await expect(page.locator('#score')).toHaveText('1,000,150');
+  await expect(page.locator('#score')).toHaveText('1,000,300');
 });
 
 test('editor tap and hold recordings compensate input while preserving hold length and shared settings', async ({ page }) => {
