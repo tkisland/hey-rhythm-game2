@@ -122,6 +122,7 @@ test('video time moves the canvas, overdue notes MISS once, and pause retains ju
 });
 
 test('horizontal controls share the requested lane colors and feedback appears at each button', async ({ page }) => {
+  await installVideoTestClock(page); await page.clock.pauseAt(new Date(Date.now() + 1000));
   await page.locator('.lane-buttons').scrollIntoViewIfNeeded();
   const boxes = await Promise.all(Array.from({ length: 6 }, (_, lane) => page.locator(`.lane-button[data-lane="${lane}"]`).boundingBox()));
   boxes.forEach(box => expect(box!.y).toBeCloseTo(boxes[0]!.y, 1));
@@ -138,8 +139,7 @@ test('horizontal controls share the requested lane colors and feedback appears a
   expect(judgement.y + judgement.height).toBeLessThan(receptor.y);
   expect(receptor.y - judgement.y).toBeLessThan(40);
   expect(receptor.y + receptor.height).toBeLessThan(button.y);
-  const waitUntilGood = await page.evaluate(() => (12 + 60 / 140 + 0.125 - (window as any).testVideo.getCurrentTime()) * 1000);
-  await page.waitForTimeout(Math.max(0, waitUntilGood));
+  await page.clock.runFor(Math.round((60 / 140 + 0.125) * 1000));
   await page.keyboard.press('f');
   await expect(page.locator('#judgement-2 .judgement-label')).toHaveText('GOOD');
   await expect(page.locator('#combo')).toHaveText('2');
