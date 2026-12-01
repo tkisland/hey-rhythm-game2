@@ -118,15 +118,35 @@ test('explicit sound delay remains relative to the input rather than being added
     const sound = new TapSound(() => {}); sound.delay = 250; await sound.unlock();
     const context = (sound as any).context as AudioContext; await context.suspend();
     const resume = AudioContext.prototype.resume, start = AudioBufferSourceNode.prototype.start;
-    let release!: () => void; let timing: { elapsed: number; remaining: number } | null = null; let requested = 0;
-    AudioContext.prototype.resume = function() { return new Promise<void>((resolve, reject) => { release = () => { void resume.call(this).then(resolve, reject); }; }); };
-    AudioBufferSourceNode.prototype.start = function(...args) { if (this.context === context) timing = { elapsed: performance.now() - requested, remaining: (args[0]! - this.context.currentTime) * 1000 }; return start.apply(this, args); };
+    const originalNow = performance.now;
+    const requested = performance.now();
+    let elapsed = 0;
+    let resumeAudio!: () => Promise<void>;
+    let remaining: number | null = null;
+    AudioContext.prototype.resume = function() {
+      if (this !== context) return resume.call(this);
+      return new Promise<void>(resolve => {
+        resumeAudio = async () => { await resume.call(this); resolve(); };
+      });
+    };
+    AudioBufferSourceNode.prototype.start = function(...args) {
+      if (this.context === context) remaining = (args[0]! - this.context.currentTime) * 1000;
+      return start.apply(this, args);
+    };
     try {
-      requested = performance.now(); sound.play(0); await new Promise(resolve => setTimeout(resolve, 120)); release();
-      await new Promise(resolve => setTimeout(resolve, 40)); return timing;
-    } finally { AudioContext.prototype.resume = resume; AudioBufferSourceNode.prototype.start = start; sound.destroy(); }
+      // Advance the request clock while the real AudioContext is suspended.
+      performance.now = () => requested + elapsed;
+      sound.play(0);
+      elapsed = 120;
+      await resumeAudio();
+      return remaining;
+    } finally {
+      performance.now = originalNow;
+      AudioContext.prototype.resume = resume; AudioBufferSourceNode.prototype.start = start; sound.destroy();
+    }
   });
-  expect(result).not.toBeNull(); expect(result!.elapsed + result!.remaining).toBeCloseTo(250, -1);
+  expect(result).not.toBeNull();
+  expect(result).toBeCloseTo(130, -1);
 });
 
 test('rapid native touch taps never double the sound, zoom or move the control surface', async ({ page }, info) => {

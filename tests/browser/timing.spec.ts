@@ -1,11 +1,16 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { api, seekPlay, waitForVideoTime } from './mock-video';
+import { api, installVideoTestClock, seekPlay } from './mock-video';
 const chart = { videoId: 'pJDfWpZ7CI4', title: 'SUPER MOMMY GIRLS', bpm: 120, startTime: 12, beatOrigin: 12, notes: [{ id: 1, time: 12, lane: 0, type: 'tap' }, { id: 2, time: 14, lane: 3, type: 'tap' }] };
-async function game(page: Page, notes: unknown = chart.notes) {
+async function game(page: Page, notes: unknown = chart.notes, { frozenClock = false } = {}) {
   await page.goto('/game.html?chart=test');
   await page.evaluate(data => localStorage.setItem('hey-rhythm-custom-chart-v1', JSON.stringify(data)), { ...chart, notes });
-  await page.goto('/game.html?chart=custom'); await expect(page.locator('#restart')).toBeEnabled();
+  await page.goto('/game.html?chart=custom');
+  if (frozenClock) {
+    await expect.poll(() => page.evaluate(() => Boolean((window as any).testVideo))).toBe(true);
+    await page.clock.runFor(100);
+  }
+  await expect(page.locator('#restart')).toBeEnabled();
 }
 async function range(page: Page, id: string, value: string) { await page.locator(`#${id}`).fill(value); await page.locator(`#${id}`).dispatchEvent('input'); }
 async function audioSpy(page: Page) {
@@ -38,13 +43,16 @@ test('input correction works after the original MISS deadline and audio delay do
 });
 
 test('negative correction accepts early taps and positive correction applies at hold endpoints', async ({ page }) => {
-  await game(page); await page.locator('#settings-toggle').click(); await range(page, 'input-offset', '-100'); await page.locator('#settings-close').click();
-  await seekPlay(page, 11.89); await page.keyboard.press('s'); await expect(page.locator('#judgement-0 .judgement-label')).toHaveText('PERFECT');
-  await game(page, [{ id: 1, time: 12, endTime: 12.9, lane: 0, type: 'hold' }]);
+  await installVideoTestClock(page); await page.clock.pauseAt(new Date(Date.now() + 1000));
+  await page.addInitScript(() => localStorage.setItem('hey-rhythm-settings-v1', JSON.stringify({ sound: false })));
+  await game(page, chart.notes, { frozenClock: true });
+  await page.locator('#settings-toggle').click(); await range(page, 'input-offset', '-100'); await page.locator('#settings-close').click();
+  await seekPlay(page, 11.9); await page.keyboard.press('s'); await expect(page.locator('#judgement-0 .judgement-label')).toHaveText('PERFECT');
+  await game(page, [{ id: 1, time: 12, endTime: 12.9, lane: 0, type: 'hold' }], { frozenClock: true });
   await page.locator('#settings-toggle').click(); await range(page, 'input-offset', '200'); await page.locator('#settings-close').click();
-  await seekPlay(page, 12.19); await page.keyboard.down('s'); await expect(page.locator('#judgement-0 .judgement-label')).toHaveText('HOLD');
+  await seekPlay(page, 12.2); await page.keyboard.down('s'); await expect(page.locator('#judgement-0 .judgement-label')).toHaveText('HOLD');
   await expect(page.locator('#score')).toHaveText('0');
-  await waitForVideoTime(page, 13.1); await page.keyboard.up('s'); await expect(page.locator('#judgement-0 .judgement-label')).toHaveText('PERFECT'); await expect(page.locator('#score')).toHaveText('1,000,150');
+  await page.clock.runFor(900); await page.keyboard.up('s'); await expect(page.locator('#judgement-0 .judgement-label')).toHaveText('PERFECT'); await expect(page.locator('#score')).toHaveText('1,000,150');
 });
 
 test('delayed keydown and keyup use the event times for the hold start and release', async ({ page }) => {

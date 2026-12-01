@@ -23,6 +23,8 @@ const frameHtml = `<!doctype html><html><head><meta charset="UTF-8"></head><body
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
+    // Keep the separate audio unlock flow out of the focus fixtures.
+    if (window === window.top) localStorage.setItem('hey-rhythm-settings-v1', JSON.stringify({ sound: false }));
     (window as any).playerShortcuts = [];
     window.addEventListener('message', event => { if (event.data?.type === 'test-player-shortcut') (window as any).playerShortcuts.push(event.data.key); });
   });

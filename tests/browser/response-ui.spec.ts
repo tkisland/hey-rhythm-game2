@@ -8,7 +8,7 @@ test.beforeEach(async ({page}) => {
 
 test('fixed horizontal transfer arrows match checkpoint timing and do not reshape after changing lanes',async ({page}) => {
   const result=await page.locator('#game-canvas').evaluate(async (canvas:HTMLCanvasElement) => {
-    const {Renderer}=await import('/src/renderer.ts'),{GameEngine}=await import('/src/engine.ts'),{fieldGeometry,project}=await import('/src/field-geometry.ts');
+    const {Renderer}=await import('/src/renderer.ts'),{GameEngine}=await import('/src/engine.ts'),{canvasGeometry,project}=await import('/src/field-geometry.ts');
     const renderer=new Renderer(canvas),ctx=canvas.getContext('2d')!;
     const original={move:ctx.moveTo.bind(ctx),line:ctx.lineTo.bind(ctx),stroke:ctx.stroke.bind(ctx)};
     let path:{x:number;y:number}[]=[],arrows:{x:number;y:number}[][]=[];
@@ -17,7 +17,7 @@ test('fixed horizontal transfer arrows match checkpoint timing and do not reshap
     try {
       const engine=new GameEngine({videoId:'pJDfWpZ7CI4',title:'test',bpm:120,startTime:10,notes:[{id:1,type:'hold',gimmick:'slide',time:10,endTime:16,lane:1,path:[{time:12,lane:2},{time:14,lane:1}]}]});
       engine.advance(10,new Set([1]));engine.input(1,10);
-      const rect=canvas.getBoundingClientRect(),field=fieldGeometry(rect.width,rect.height);
+      const field=canvasGeometry(canvas);
       renderer.draw(engine.notes,12.3,2.5,0,{inputOffsetMs:300,chart:engine.chart});const before=arrows;arrows=[];
       engine.advance(12,new Set([2]));renderer.draw(engine.notes,12.3,2.5,0,{inputOffsetMs:300,chart:engine.chart});
       return {before,after:arrows,targets:[project(field,1,1),project(field,2,1)]};
@@ -47,9 +47,9 @@ test('penlight decorations stay within the full thumb pads and retain keys, name
 test('DD spans all six lanes throughout its flight while keeping a single note head', async ({page}) => {
   const frames = await page.locator('#game-canvas').evaluate(async (canvas: HTMLCanvasElement) => {
     const {Renderer} = await import('/src/renderer.ts'), {GameEngine} = await import('/src/engine.ts');
-    const {fieldGeometry, project} = await import('/src/field-geometry.ts');
+    const {canvasGeometry, project} = await import('/src/field-geometry.ts');
     const renderer = new Renderer(canvas), ctx = canvas.getContext('2d')!, original = ctx.roundRect.bind(ctx);
-    const rect = canvas.getBoundingClientRect(), field = fieldGeometry(rect.width, rect.height);
+    const field = canvasGeometry(canvas);
     const engine = new GameEngine({videoId:'pJDfWpZ7CI4',title:'DD',bpm:120,startTime:10,notes:[{id:1,type:'tap',gimmick:'dd',lane:2,time:10}]});
     let heads: {left:number;right:number;y:number;height:number}[] = [];
     ctx.roundRect = function(x,y,w,h,r) {heads.push({left:x,right:x+w,y:y+h/2,height:h}); original(x,y,w,h,r);};
@@ -71,18 +71,21 @@ test('DD spans all six lanes throughout its flight while keeping a single note h
 test('an ordinary note stays visible in front of a simultaneous full-width DD in either chart order', async ({page}) => {
   const colors = await page.locator('#game-canvas').evaluate(async (canvas: HTMLCanvasElement) => {
     const {Renderer} = await import('/src/renderer.ts'), {GameEngine} = await import('/src/engine.ts');
-    const {fieldGeometry, project} = await import('/src/field-geometry.ts');
+    const {canvasGeometry, project} = await import('/src/field-geometry.ts');
     const renderer = new Renderer(canvas), ctx = canvas.getContext('2d')!;
-    const r = canvas.getBoundingClientRect(), field = fieldGeometry(r.width, r.height), head = project(field, 0, 1);
-    const notes = [{id:1,type:'tap' as const,gimmick:'dd' as const,lane:2,time:10},{id:2,type:'tap' as const,lane:0,time:10}];
+    const head = project(canvasGeometry(canvas), 0, 1);
+    const chartNotes = [{id:1,type:'tap' as const,gimmick:'dd' as const,lane:2,time:10},{id:2,type:'tap' as const,lane:0,time:10}];
     try {
-      return [notes, [...notes].reverse()].map(notes => {
+      const pixel = (notes: typeof chartNotes) => {
         const engine = new GameEngine({videoId:'pJDfWpZ7CI4',title:'DD overlap',bpm:120,startTime:10,notes});
         renderer.draw(engine.notes,10,2.5,0);
         const scale=ctx.getTransform().a;
         return Array.from(ctx.getImageData(Math.round((head.x + head.width * .2) * scale), Math.round(head.y * scale), 1, 1).data);
-      });
+      };
+      return {ordinary: pixel([chartNotes[1]]), wide: pixel([chartNotes[0]]), overlaps: [pixel(chartNotes), pixel([...chartNotes].reverse())]};
     } finally {renderer.destroy();}
   });
-  expect(colors).toEqual([[255,115,156,255],[255,115,156,255]]);
+  expect(colors.ordinary[3]).toBe(255);
+  expect(colors.wide).not.toEqual(colors.ordinary);
+  expect(colors.overlaps).toEqual([colors.ordinary, colors.ordinary]);
 });
