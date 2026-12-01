@@ -376,7 +376,7 @@ function setState(next: number): void {
     [-2]: 'YouTubeプレーヤーを読み込み中…',
     [-1]: '「ゲームスタート」を押してライブ開始！',
     [0]: '動画の再生が終了しました',
-    [1]: demoMode ? '見本プレイ中 · 自動操作' : 'MVと同期してプレイ中',
+    [1]: demoMode ? 'お手本プレイ中 · 自動操作' : 'MVと同期してプレイ中',
     [2]: '一時停止中 · スコアは保持されます',
     [3]: '動画を読み込み中 · ノーツを停止しています',
     [5]: '「ゲームスタート」を押してライブ開始！',
@@ -614,7 +614,7 @@ if (__ADMIN__) {
     engine.reset(activeChart()); demo?.reset(); clearResults(); updateChartInfo(); reflectChartSource();
     if (player && !failed) restart.click();
   }, { signal });
-} else notice.textContent = demoMode ? '見本プレイ：ノーツを自動で操作します。ランキング登録・X共有の対象外です。' : previewUid ? '管理者プレビュー：未公開の下書きで試遊しています。通常のプレイには公開済みの譜面を使います。' : '長オシは終点で離そう。同時オシは片方でもMISSになると、その組は0点です。';
+} else notice.textContent = demoMode ? 'お手本プレイ：ノーツを自動で操作します。ランキング登録・X共有の対象外です。' : previewUid ? '管理者プレビュー：未公開の下書きで試遊しています。通常のプレイには公開済みの譜面を使います。' : '長オシは終点で離そう。同時オシは片方でもMISSになると、その組は0点です。';
 
 let debugUpdated = 0;
 function frame(now: number): void {
@@ -649,7 +649,7 @@ function frame(now: number): void {
     } else if (now - judgementTimes[lane] > 800 && !feedback.hidden) feedback.hidden = true;
   });
   const guidance = failed ? '動画を再生できません' : notice.textContent === soundWarning ? soundWarning : awaitingAudio ? 'ノーツ音の準備が必要です' : restartTarget !== null ? restartMessage() : clockStale ? '動画時刻の更新待ち' : sample.playing
-    ? demoMode ? engine.finished ? '見本プレイ終了' : '見本プレイ中 · ボタンの光と操作のタイミングをチェック' : engine.finished ? 'FINISH! · リザルトをチェック' : sample.time < engine.chart.startTime
+    ? demoMode ? engine.finished ? 'お手本プレイ終了' : 'お手本プレイ中 · ボタンの光と操作のタイミングをチェック' : engine.finished ? 'FINISH! · リザルトをチェック' : sample.time < engine.chart.startTime
       ? `開始まで ${Math.max(0, engine.chart.startTime - sample.time).toFixed(1)}秒` : '上の横線でレスをキャッチ · S D F / J K L'
     : state === -2 ? 'YouTubeプレーヤーを読み込み中…' : state === PLAYER_STATE.BUFFERING ? '動画を読み込み中…' : state === PLAYER_STATE.ENDED ? '動画の再生が終了しました' : '';
   if (controlStatus.textContent !== guidance) controlStatus.textContent = guidance;

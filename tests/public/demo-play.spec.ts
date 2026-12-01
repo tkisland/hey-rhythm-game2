@@ -12,13 +12,17 @@ test.beforeEach(async({page})=>{
 test('opens a labelled demonstration, ignores manual input, completes and replays without ranking or sharing',async({page})=>{
   const ranking:string[]=[];page.on('request',r=>{if(r.url().includes('/api/ranking.php'))ranking.push(r.url());});
   await page.goto('/');const card=page.locator('[data-song="super-mommy-girls"]');
-  await expect(card.locator('.song-demo')).toHaveAttribute('href','./game.html?song=super-mommy-girls&mode=demo');
-  await card.locator('.song-demo').click();
+  const demo=card.getByRole('link',{name:'お手本プレイ',exact:true});
+  await expect(demo).toHaveAttribute('href','./game.html?song=super-mommy-girls&mode=demo');
+  await demo.click();
   await expect.poll(()=>page.evaluate(()=>Boolean((window as any).testVideo))).toBe(true);
   await page.clock.runFor(100);await expect(page.locator('#restart')).toBeEnabled();
   await expect(page.locator('#demo-badge')).toBeVisible();
+  await expect(page.locator('#demo-badge')).toHaveText('お手本プレイ · AUTO');
   await page.keyboard.press('l');await expect(page.locator('#score')).toHaveText('0');
   await page.locator('#play-start').click();await page.clock.runFor(7670);
+  await expect(page.locator('#control-status')).toBeInViewport();
+  await expect(page.locator('#control-status')).toContainText('お手本プレイ中');
   await expect(page.locator('#score')).toHaveText('1,968');
   await expect(page.locator('.lane-button').nth(5)).toHaveClass(/pressed/);
   await page.evaluate(()=>(window as any).testVideo.pauseVideo());await page.clock.runFor(32);
@@ -27,7 +31,7 @@ test('opens a labelled demonstration, ignores manual input, completes and replay
   await page.locator('#play-start').click();await page.clock.runFor(32);
   for(let second=0;second<211;second++)await page.clock.fastForward(1000);
   await expect(page.locator('#result')).toBeVisible();
-  await expect(page.locator('#result-demo-note')).toBeVisible();
+  await expect(page.locator('#result-demo-note')).toContainText('お手本プレイの参考スコア');
   await expect(page.locator('#result-counts div').filter({hasText:'PERFECT'}).locator('strong')).toHaveText('508');
   await expect(page.locator('#result-counts div').filter({hasText:'MISS'}).locator('strong')).toHaveText('0');
   await expect(page.locator('#result-ranking')).toBeHidden();await expect(page.locator('#result-share')).toBeHidden();

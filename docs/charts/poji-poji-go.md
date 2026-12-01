@@ -15,7 +15,7 @@
 node scripts/midi-to-chart.mjs charts/source/game-POJIGO.mid charts/source/game-POJIGO.config.json src/charts/poji001.json
 ```
 
-選曲・見本プレイ・管理者エディター・ランキング・結果共有には既存の共通機能を使います。ランキングの譜面はビルド時に `api/catalog.json` へ組み込まれます。曲追加に専用のSQLやFirebaseルール変更は不要です。
+選曲・お手本プレイ・管理者エディター・ランキング・結果共有には既存の共通機能を使います。ランキングの譜面はビルド時に `api/catalog.json` へ組み込まれます。曲追加に専用のSQLやFirebaseルール変更は不要です。
 
 mainへのマージ後はGitHub Pagesで収録譜面を試せます。本番へ反映する際は同じコミットの `rhythm-site` 一式を `api/catalog.json`・`.htaccess` とともにFTP更新してください。実動画との同期は公開後に実機で確認します。
 
