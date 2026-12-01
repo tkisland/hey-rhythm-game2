@@ -7,7 +7,7 @@
 ## いつもの流れ
 
 1. 修正のPRを確認してmainへマージします。
-2. Actionsの **GitHub Pages test play** が成功すると、テストURLが最新の内容へ更新されます。通常のプレイ・見本プレイ・遊び方・音量／同期調整をスマホとPCで確認します。
+2. Actionsの **GitHub Pages test play** が成功すると、テストURLが最新の内容へ更新されます。通常のプレイ・お手本プレイ・遊び方・音量／同期調整をスマホとPCで確認します。
 3. 必要な調整を繰り返し、公開したいコミットを決めます。
 4. **同じコミット** の **Build site for Sakura FTP** が成功した実行から、Artifacts → **rhythm-site** をダウンロードします。
 5. ZIPの中身を `.htaccess`・`api/catalog.json` も含めて本番 `/rhythm/` へFTP転送します。本番ビルドにはテスト表示がなく、既存のFirebase・PHP・MySQLを使います。

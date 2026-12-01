@@ -51,7 +51,8 @@ test('finishes a normal play with a result and no ranking or sharing controls',a
 });
 
 test('opens and completes the sample play from the song card',async({page})=>{
-  await page.goto('./');await page.locator('[data-song="playful-romantic"] .song-demo').click();
+  await page.goto('./');
+  await page.locator('[data-song="playful-romantic"]').getByRole('link',{name:'お手本プレイ',exact:true}).click();
   await expect.poll(()=>page.evaluate(()=>Boolean((window as any).testVideo))).toBe(true);await page.clock.runFor(100);
   await expect(page.locator('#demo-badge')).toBeVisible();await page.locator('#play-start').click();
   for(let second=0;second<212;second++)await page.clock.fastForward(1000);

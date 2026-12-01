@@ -110,7 +110,7 @@ function render(): void {
       play.href = __ADMIN__ ? songUrl(song, 'game', bundled ? 'bundled' : 'test',difficulty) : songUrl(song, 'game',false,difficulty);
       actions.append(play);
       if(!__ADMIN__){
-        const demo=node('a','song-demo','見本プレイ');
+        const demo=node('a','song-demo','お手本プレイ');
         demo.href=`${songUrl(song,'game',false,difficulty)}&mode=demo`;actions.append(demo);
       }
     } else actions.append(node('span', 'song-unavailable', '準備中'));
