@@ -21,6 +21,8 @@ export interface ClockSample {
   backwards: boolean;
   stale: boolean;
   predictionRate: number;
+  /** Event time correction cannot cross this playback boundary. */
+  continuousSince: number;
 }
 
 /** Short bounded interpolation, repeatedly anchored to fresh YouTube timestamps. */
@@ -31,6 +33,7 @@ export class VideoClock {
   private stale = false;
   private progress: { time: number; wall: number } | null = null;
   private predictionRate = 1;
+  private continuousSince = 0;
 
   private updateIntervals: number[] = [];
   private horizon: number = CLOCK_LIMITS.prediction;
@@ -86,6 +89,7 @@ export class VideoClock {
       if (valid) { this.anchor = { time: raw, wall: wallMs }; this.time = raw; }
       this.stale = !valid;
       this.predictionRate = rate;
+      this.continuousSince = wallMs;
       this.progress = playingState ? {time:raw,wall:wallMs} : null;
     } else {
       if (fresh) {
@@ -116,6 +120,6 @@ export class VideoClock {
       this.stale = age > this.horizon;
     }
     this.previous = { rawTime: raw, wall: wallMs, state, rate };
-    return { time: this.time, rawTime: observedRaw, playing: playingState && !this.stale, seek, resync, backwards, stale: this.stale, predictionRate:this.predictionRate };
+    return { time: this.time, rawTime: observedRaw, playing: playingState && !this.stale, seek, resync, backwards, stale: this.stale, predictionRate:this.predictionRate, continuousSince:this.continuousSince };
   }
 }

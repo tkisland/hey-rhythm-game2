@@ -1,8 +1,8 @@
 import {test,expect} from '@playwright/test';
-import {api} from './mock-video';
+import {api, installVideoTestClock} from './mock-video';
 
 test('the result displays base, both bonuses and their total, and replay clears all three',async({page})=>{
-  await page.clock.install();await page.clock.pauseAt(new Date(Date.now()+1000));
+  await installVideoTestClock(page);await page.clock.pauseAt(new Date(Date.now()+1000));
   await page.route('https://fonts.googleapis.com/**',r=>r.fulfill({body:''}));
   await page.route('https://www.youtube.com/iframe_api',r=>r.fulfill({body:api}));
   await page.addInitScript(()=>{

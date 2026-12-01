@@ -2,7 +2,32 @@ import { describe, expect, it } from 'vitest';
 import { GameEngine } from '../src/engine';
 import { emptyChart } from '../src/editor-model';
 import { DEFAULT_SETTINGS, normalizeSettings } from '../src/settings';
-import { compensateInput } from '../src/timing';
+import { PLAYER_STATE, VideoClock } from '../src/sync';
+import { compensateInput, eventDelaySeconds } from '../src/timing';
+
+describe('input event delivery lag', () => {
+  it('caps wall-clock lag at 100ms before scaling it to video time', () => {
+    expect(eventDelaySeconds(1200, 1160, 1, 1000)).toBeCloseTo(0.04);
+    expect(eventDelaySeconds(1200, 1000, 0.5, 1000)).toBeCloseTo(0.05);
+    expect(eventDelaySeconds(1200, 1000, 2, 1000)).toBeCloseTo(0.2);
+  });
+
+  it('ignores missing, invalid or future timestamps and events before the current playback segment', () => {
+    for (const stamp of [undefined, NaN, Infinity, -1, 0, 1201, 1050, 1_800_000_000_000]) {
+      expect(eventDelaySeconds(1200, stamp, 1, 1100)).toBe(0);
+    }
+    expect(eventDelaySeconds(1200, 1200, 1, 1100)).toBe(0);
+  });
+
+  it('starts a new input timing segment after a seek or playback rate change', () => {
+    const clock = new VideoClock();
+    const playing = PLAYER_STATE.PLAYING;
+    clock.sample(10, playing, 1000);
+    expect(clock.sample(10.05, playing, 1050).continuousSince).toBe(1000);
+    expect(clock.sample(15, playing, 1100)).toMatchObject({ seek: true, continuousSince: 1100 });
+    expect(clock.sample(15.05, playing, 1150, 0.5).continuousSince).toBe(1150);
+  });
+});
 
 describe('input compensation', () => {
   it('judges late input without changing the chart or expiring its note prematurely', () => {

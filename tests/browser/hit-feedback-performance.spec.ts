@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {api} from './mock-video';
+import {api, installVideoTestClock} from './mock-video';
 
 test.beforeEach(async({page})=>{
   await page.route('https://fonts.googleapis.com/**',r=>r.fulfill({body:''}));
@@ -12,7 +12,7 @@ test.beforeEach(async({page})=>{
 });
 
 test('success feedback reuses six animations while repeated notes keep scoring and MISS cancels the pop',async({page})=>{
-  await page.clock.install();await page.clock.pauseAt(new Date(Date.now()+1000));
+  await installVideoTestClock(page);await page.clock.pauseAt(new Date(Date.now()+1000));
   await page.goto('/game.html?chart=custom');await page.clock.runFor(100);await expect(page.locator('#restart')).toBeEnabled();
   await page.evaluate(()=>{
     (window as any).feedbackCreated=0;

@@ -1,7 +1,7 @@
 import {searchSongs} from '../browser/menu-search';
 import {SONGS} from '../../src/songs';
 import {test,expect} from '@playwright/test';
-import {api} from '../browser/mock-video';
+import {api, installVideoTestClock} from '../browser/mock-video';
 
 test.beforeEach(async({page})=>{
   await page.addInitScript(()=>localStorage.setItem('hey-rhythm-settings-v1',JSON.stringify({sound:false})));
@@ -147,7 +147,7 @@ test('selects BABY BABY BABY with the supplied video and 667-note normal chart',
 });
 
 test('selects カラフルポップレジスタンス and judges its first hold from video time zero', async ({page}) => {
-  await page.clock.install();
+  await installVideoTestClock(page);
   await page.goto('/');
   await searchSongs(page, 'カラフルポップレジスタンス');
   const card = page.locator('[data-song="colorful-pop-resistance"]');

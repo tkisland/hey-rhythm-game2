@@ -47,6 +47,32 @@ test('negative correction accepts early taps and positive correction applies at 
   await waitForVideoTime(page, 13.1); await page.keyboard.up('s'); await expect(page.locator('#judgement-0 .judgement-label')).toHaveText('PERFECT'); await expect(page.locator('#score')).toHaveText('1,000,150');
 });
 
+test('delayed keydown and keyup use the event times for the hold start and release', async ({ page }) => {
+  await game(page, [{ id: 1, time: 12, endTime: 13.2, lane: 0, type: 'hold' }]);
+  await page.clock.install(); await page.clock.pauseAt(new Date(Date.now() + 1000));
+  await seekPlay(page, 11.5);
+
+  const sendDelayedKey = async (type: 'keydown' | 'keyup') => {
+    const event = await page.evaluateHandle(type => {
+      const event = new KeyboardEvent(type, { code: 'KeyS', bubbles: true });
+      // DOM timestamps use the real clock, so stamp this event on the test clock.
+      Object.defineProperty(event, 'timeStamp', { value: performance.now() });
+      return event;
+    }, type);
+    await page.clock.runFor(85);
+    await event.evaluate(event => document.body.dispatchEvent(event));
+    await event.dispose();
+  };
+
+  await page.clock.runFor(500);
+  await sendDelayedKey('keydown');
+  await expect(page.locator('#judgement-0 .judgement-label')).toHaveText('HOLD');
+  await page.clock.runFor(1155);
+  await sendDelayedKey('keyup');
+  await expect(page.locator('#judgement-0 .judgement-label')).toHaveText('PERFECT');
+  await expect(page.locator('#score')).toHaveText('1,000,300');
+});
+
 test('editor tap and hold recordings compensate input while preserving hold length and shared settings', async ({ page }) => {
   await page.goto('/editor.html'); await expect(page.locator('#record-toggle')).toBeEnabled();
   await page.locator('.timing-settings summary').click(); await range(page, 'editor-input-offset', '100'); await range(page, 'editor-sound-delay', '80');

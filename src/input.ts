@@ -2,7 +2,7 @@ import type { InputGesture } from './engine';
 export const KEYS = ['KeyS', 'KeyD', 'KeyF', 'KeyJ', 'KeyK', 'KeyL'];
 
 /** A pointer per finger, and independent keyboard state. No repeat hits or shared touch lock. */
-export function bindInput(buttons: HTMLButtonElement[], onHit: (lane: number, gesture?: InputGesture) => void, onPressed: (lanes: Set<number>, reason: 'change' | 'cancel') => void, blocked: () => boolean = () => false,
+export function bindInput(buttons: HTMLButtonElement[], onHit: (lane: number, gesture: InputGesture | undefined, timeStamp: number) => void, onPressed: (lanes: Set<number>, reason: 'change' | 'cancel', timeStamp?: number) => void, blocked: () => boolean = () => false,
   options: {sweepCrossings?: boolean; onGestureEnd?: (id:string) => void; slideDestination?: (lane:number) => number | undefined} = {}): () => void {
   const controller = new AbortController();
   const signal = controller.signal;
@@ -19,10 +19,10 @@ export function bindInput(buttons: HTMLButtonElement[], onHit: (lane: number, ge
   window.visualViewport?.addEventListener('scroll', invalidateRects, {signal});
   const geometryObserver = new ResizeObserver(invalidateRects);
   buttons.forEach(button => geometryObserver.observe(button));
-  const render = (reason: 'change' | 'cancel' = 'change') => {
+  const render = (reason: 'change' | 'cancel', timeStamp?: number) => {
     const active = new Set([...pointers.values(), ...keys, ...nativeKeys.values()]);
     buttons.forEach((button, lane) => button.classList.toggle('pressed', active.has(lane)));
-    onPressed(active, reason);
+    onPressed(active, reason, timeStamp);
   };
   const releaseAll = () => { for (const id of pointers.keys()) options.onGestureEnd?.(`pointer:${id}`); options.onGestureEnd?.('keyboard'); pointers.clear(); keys.clear(); nativeKeys.clear(); invalidateRects(); render('cancel'); };
   buttons.forEach((button, lane) => {
@@ -35,8 +35,8 @@ export function bindInput(buttons: HTMLButtonElement[], onHit: (lane: number, ge
       button.setPointerCapture(event.pointerId);
       invalidateRects();
       pointers.set(event.pointerId, lane);
-      render();
-      onHit(lane, {id:`pointer:${event.pointerId}`});
+      render('change', event.timeStamp);
+      onHit(lane, {id:`pointer:${event.pointerId}`}, event.timeStamp);
     }, { signal });
     button.addEventListener('pointermove', event => {
       if (!pointers.has(event.pointerId) || blocked()) return;
@@ -55,11 +55,11 @@ export function bindInput(buttons: HTMLButtonElement[], onHit: (lane: number, ge
       if (destination !== undefined && next > Math.min(previous, destination) && next < Math.max(previous, destination)) {
         event.preventDefault(); return;
       }
-      event.preventDefault(); pointers.set(event.pointerId, next); render();
-      if (options.sweepCrossings) for (let crossed = previous + Math.sign(next - previous); crossed !== next; crossed += Math.sign(next - previous)) onHit(crossed, {id:`pointer:${event.pointerId}`, sweepOnly:true});
-      onHit(next, {id:`pointer:${event.pointerId}`});
+      event.preventDefault(); pointers.set(event.pointerId, next); render('change', event.timeStamp);
+      if (options.sweepCrossings) for (let crossed = previous + Math.sign(next - previous); crossed !== next; crossed += Math.sign(next - previous)) onHit(crossed, {id:`pointer:${event.pointerId}`, sweepOnly:true}, event.timeStamp);
+      onHit(next, {id:`pointer:${event.pointerId}`}, event.timeStamp);
     }, { signal });
-    const up = (event: PointerEvent) => { pointers.delete(event.pointerId); options.onGestureEnd?.(`pointer:${event.pointerId}`); render(); };
+    const up = (event: PointerEvent) => { pointers.delete(event.pointerId); options.onGestureEnd?.(`pointer:${event.pointerId}`); render('change', event.timeStamp); };
     button.addEventListener('pointerup', up, { signal });
     button.addEventListener('pointercancel', event => { pointers.delete(event.pointerId); options.onGestureEnd?.(`pointer:${event.pointerId}`); render('cancel'); }, { signal });
     button.addEventListener('lostpointercapture', event => {
@@ -77,7 +77,7 @@ export function bindInput(buttons: HTMLButtonElement[], onHit: (lane: number, ge
     button.addEventListener('touchend', event => event.preventDefault(), { signal, passive: false });
     button.addEventListener('dblclick', event => event.preventDefault(), { signal });
     // Assistive technology and native Enter/Space activation have no pointerdown.
-    button.addEventListener('click', event => { if (event.detail === 0 && !blocked()) onHit(lane); }, { signal });
+    button.addEventListener('click', event => { if (event.detail === 0 && !blocked()) onHit(lane, undefined, event.timeStamp); }, { signal });
   });
   window.addEventListener('keydown', event => {
     if (blocked()) return;
@@ -85,19 +85,19 @@ export function bindInput(buttons: HTMLButtonElement[], onHit: (lane: number, ge
     if ((event.code === 'Space' || event.code === 'Enter') && buttonLane >= 0 && !event.ctrlKey && !event.altKey && !event.metaKey) {
       event.preventDefault();
       if (event.repeat || nativeKeys.has(event.code)) return;
-      nativeKeys.set(event.code, buttonLane); render(); onHit(buttonLane); return;
+      nativeKeys.set(event.code, buttonLane); render('change', event.timeStamp); onHit(buttonLane, undefined, event.timeStamp); return;
     }
     const lane = KEYS.indexOf(event.code);
     const target = event.target as HTMLElement | null;
     if (lane < 0 || event.ctrlKey || event.altKey || event.metaKey || target?.closest('input, textarea, select, [contenteditable="true"]')) return;
     event.preventDefault();
     if (event.repeat || keys.has(lane)) return;
-    keys.add(lane); render(); onHit(lane);
+    keys.add(lane); render('change', event.timeStamp); onHit(lane, undefined, event.timeStamp);
   }, { signal });
   window.addEventListener('keyup', event => {
-    if (nativeKeys.delete(event.code)) { event.preventDefault(); render(); }
+    if (nativeKeys.delete(event.code)) { event.preventDefault(); render('change', event.timeStamp); }
     const lane = KEYS.indexOf(event.code);
-    if (lane >= 0) { keys.delete(lane); render(); }
+    if (lane >= 0) { keys.delete(lane); render('change', event.timeStamp); }
   }, { signal });
   window.addEventListener('blur', releaseAll, { signal });
   document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); }, { signal });

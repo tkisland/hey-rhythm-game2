@@ -1,9 +1,9 @@
 import {test,expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
-import {api} from '../browser/mock-video';
+import {api, installVideoTestClock} from '../browser/mock-video';
 
 test.beforeEach(async({page,context})=>{
-  await page.clock.install({time:new Date('2026-10-27T00:00:00Z')});
+  await installVideoTestClock(page, new Date('2026-10-27T00:00:00Z'));
   await page.clock.pauseAt(new Date('2026-10-27T00:00:01Z'));
   await page.route('https://firestore.googleapis.com/**',r=>r.fulfill({status:404,body:'{}'}));
   await page.route('**/api/ranking.php**',route=>{

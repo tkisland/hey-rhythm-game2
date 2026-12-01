@@ -1,8 +1,8 @@
 import {test,expect} from '@playwright/test';
-import {api} from '../browser/mock-video';
+import {api, installVideoTestClock} from '../browser/mock-video';
 
 test('a completed play shares a stored anonymous result with static metadata and an actual cached PNG',async({page})=>{
-  await page.clock.install();await page.clock.pauseAt(new Date(Date.now()+1000));
+  await installVideoTestClock(page);await page.clock.pauseAt(new Date(Date.now()+1000));
   await page.route('https://www.youtube.com/iframe_api',r=>r.fulfill({body:api}));
   await page.route('https://fonts.googleapis.com/**',r=>r.fulfill({body:''}));
   await page.route('https://firestore.googleapis.com/**',r=>r.fulfill({status:404,body:'{}'}));

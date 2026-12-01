@@ -14,7 +14,7 @@ import { TapSound } from './sound';
 import { createCalibrationDialog } from './calibration-dialog';
 import {updateOnboarding} from './onboarding-state';
 import { createSongTimingPreview } from './song-timing-preview';
-import { compensateInput } from './timing';
+import { compensateInput, eventDelaySeconds } from './timing';
 import { generateChart } from './chart';
 import { CUSTOM_CHART_KEY, loadChart } from './editor-model';
 import { GameEngine } from './engine';
@@ -291,7 +291,7 @@ function showResults(): void {
     if(eligible){retryShare=prepare;prepare();}
   }
 }
-function readTime(now: number): { time: number; playing: boolean } {
+function readTime(now: number, inputTimeStamp?: number): { time: number; playing: boolean } {
   if (!player || failed) return { time: smoothedVideoTime - (settings.offset + settings.noteOffset) / 1000, playing: false };
   try {
     // Also poll state: input cannot score during a state-event delivery delay.
@@ -343,7 +343,8 @@ function readTime(now: number): { time: number; playing: boolean } {
       notice.textContent = '動画時刻を再同期しました。得点・判定数は保持しています。';
     }
     if(sample.playing && videoRate!==1 && !engine.finished)ranking?.invalidate('再生速度を変更したプレイは登録できません。通常速度でプレイしてください。');
-    return { time: gameTime, playing: sample.playing && !(calibration.active || songTiming.active) };
+    const inputDelay = eventDelaySeconds(now, inputTimeStamp, sample.predictionRate, sample.continuousSince);
+    return { time: gameTime - inputDelay, playing: sample.playing && !(calibration.active || songTiming.active) };
   } catch {
     showError('プレーヤーの再生時刻を取得できません。ページを再読み込みしてください。');
     return { time: smoothedVideoTime - (settings.offset + settings.noteOffset) / 1000, playing: false };
@@ -432,29 +433,31 @@ element('result-share-retry').addEventListener('click',()=>retryShare?.(),{signa
 element('result-close').addEventListener('click', () => { result.hidden = true; }, {signal});
 element('show-result').addEventListener('click', () => { result.hidden = false; }, {signal});
 
-function hit(lane: number, gesture?: InputGesture): void {
+function hit(lane: number, gesture: InputGesture | undefined, timeStamp: number): void {
   if (demoMode || calibration.active || songTiming.active) return;
   // Sample timing before audio initialization so a cold AudioContext cannot delay judgement.
   const now = performance.now();
-  const sample = readTime(now);
+  const sample = readTime(now, timeStamp);
   if (!gesture?.sweepOnly) sound.play(lane);
   if (!sample.playing) return;
-  const updates = engine.advance(compensateInput(sample.time, settings.inputOffset), renderer.pressed);
+  const judgementTime = compensateInput(sample.time, settings.inputOffset);
+  const updates = engine.advance(judgementTime, renderer.pressed);
   showHits(updates,now);
-  const hit = engine.input(lane, compensateInput(sample.time, settings.inputOffset), gesture);
+  const hit = engine.input(lane, judgementTime, gesture);
   if (hit) { lastInputError = hit.errorMs; showHit(hit, now); }
   syncHoldSound(true, now);
   showResults();
 }
-const unbindInput = bindInput(buttons, hit, lanes => {
+const unbindInput = bindInput(buttons, hit, (lanes, _reason, timeStamp) => {
   if(demoMode)return;
   const previous = renderer.pressed; renderer.pressed = lanes;
   if (calibration.active || songTiming.active) return;
   const released = [...previous].filter(lane => !lanes.has(lane));
-  const now = performance.now(), sample = readTime(now);
+  const now = performance.now(), sample = readTime(now, timeStamp);
   if (!sample.playing) { syncHoldSound(false, now); return; }
-  showHits(engine.advance(compensateInput(sample.time, settings.inputOffset), lanes),now);
-  released.forEach(lane => engine.release(lane, compensateInput(sample.time, settings.inputOffset)).forEach(result => showHit(result, now)));
+  const judgementTime = compensateInput(sample.time, settings.inputOffset);
+  showHits(engine.advance(judgementTime, lanes),now);
+  released.forEach(lane => engine.release(lane, judgementTime).forEach(result => showHit(result, now)));
   syncHoldSound(true, now);
   showResults();
 }, () => (demoMode || calibration.active || songTiming.active), {sweepCrossings:true, onGestureEnd:id => engine.cancelBoxGesture(id), slideDestination:lane => engine.nextSlideLane(lane)});
