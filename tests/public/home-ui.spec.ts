@@ -52,8 +52,8 @@ test('compact cards use video thumbnails with equal touch targets and survive mi
 
 test('sorts by reading and release date, preserves selection and filtering, and remembers the preference',async({page})=>{
  const order=()=>page.locator('.song-name').allTextContents();
- const titleOrder=['カラフルポップレジスタンス','SUPER MOMMY GIRLS','Happy Go Round','ビスケットケース','PLAYFUL ROMANTIC','BABY BABY BABY','Hey!Yummy!','POJI POJI GO','夜空ウィズユー','LOOK!!'];
- const oldest=['LOOK!!','ビスケットケース','SUPER MOMMY GIRLS','Hey!Yummy!','POJI POJI GO','PLAYFUL ROMANTIC','夜空ウィズユー','BABY BABY BABY','カラフルポップレジスタンス','Happy Go Round'];
+ const titleOrder=['カラフルポップレジスタンス','SUPER MOMMY GIRLS','Happy Go Round','ビスケットケース','PLAYFUL ROMANTIC','BABY BABY BABY','Hey!Yummy!','POJI POJI GO','MAGNET','夜空ウィズユー','LOOK!!'];
+ const oldest=['LOOK!!','MAGNET','ビスケットケース','SUPER MOMMY GIRLS','Hey!Yummy!','POJI POJI GO','PLAYFUL ROMANTIC','夜空ウィズユー','BABY BABY BABY','カラフルポップレジスタンス','Happy Go Round'];
  const newest=[...oldest].reverse();
  await page.goto('/');
  const sort=page.locator('#song-sort');
