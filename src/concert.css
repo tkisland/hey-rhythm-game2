@@ -14,10 +14,6 @@
 .game-page .field-hud #max-combo { display:none; }
 .game-page .media-panel { background:var(--surface); border-color:var(--border); }
 .game-page .session-summary { gap:12px; }
-.game-page .game .stage-hint { top:32%; left:8%; right:8%; width:auto; padding:16px; border:1px solid var(--border); border-radius:14px; background:var(--backdrop); box-shadow:0 4px 28px #0005; backdrop-filter:blur(6px); }
-.game-page .game .stage-hint strong { font-size:13px; }
-.game-page .game .stage-hint > span:last-child { max-width:280px; font-size:10px; line-height:1.7; }
-.game-page .game .hint-kicker { color:var(--accent); letter-spacing:3px; }
 .game-page .lane-judgement { text-shadow:0 0 5px currentColor,0 1px 4px #241031; }
 .game-page .judgement-label { font-family:"RocknRoll One",sans-serif; font-size:clamp(10px,2.8vw,14px); }
 .game-page .judgement-error { color:var(--muted); }
@@ -42,7 +38,6 @@
   .game-page .field-hud { min-height:38px; padding:6px 10px; }
   .game-page .field-hud #score,.game-page .field-hud #combo { font-size:14px; }
   .game-page .field-hud .metric-label { font-size:7px; }
-  .game-page .game .stage-hint { top:28%; padding:8px; }
 }
 
 /* One concert: the official player is a monitor directly above the shallow stage. */

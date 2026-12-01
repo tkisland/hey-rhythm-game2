@@ -58,14 +58,18 @@ export function canvasGeometry(canvas: HTMLCanvasElement): FieldGeometry {
 export function bindTargets(canvas: HTMLCanvasElement, elements: HTMLElement[]): () => void {
   const update = () => {
     const field = canvasGeometry(canvas);
+    const firstPad = field.pads[0], firstTarget = field.targets[0];
+    const padTop = firstPad.y - firstPad.height / 2;
+    const hitExtra = Math.min(32, Math.max(0, padTop - firstTarget.y - firstTarget.height / 2 - 4));
+    // Keep the start button clear of the extended touch area above the pads.
+    canvas.parentElement!.style.setProperty('--pad-hit-top', `${padTop - hitExtra}px`);
     // End the visible concert frame just below the console; browser clearance stays outside it.
-    canvas.parentElement!.style.setProperty('--frame-bottom', `${field.pads[0].y + field.padHeight / 2 + 14}px`);
+    canvas.parentElement!.style.setProperty('--frame-bottom', `${firstPad.y + firstPad.height / 2 + 14}px`);
     elements.forEach((element, lane) => {
       const target = field.targets[lane], pad = field.pads[lane];
       element.style.left = `${pad.x}px`; element.style.top = `${pad.y}px`;
       element.style.width = `${pad.width}px`; element.style.height = `${pad.height}px`;
-      const extra = Math.min(32, Math.max(0,pad.y - pad.height / 2 - target.y - target.height / 2 - 4));
-      element.style.setProperty('--hit-extra',`${extra}px`);
+      element.style.setProperty('--hit-extra', `${hitExtra}px`);
       element.style.setProperty('--receptor-y', `${target.y - pad.y + pad.height / 2}px`);
     });
   };

@@ -1,6 +1,6 @@
 /* Shared primary action for selecting a song and starting its live performance. */
 .song-actions .primary-play,
-.game-page .media-controls .primary-play {
+#play-start {
   display:inline-flex;
   align-items:center;
   justify-content:center;
@@ -17,24 +17,31 @@
   box-shadow:none;
   transition:background-color .15s ease,border-color .15s ease,color .15s ease;
 }
-.game-page .media-controls .primary-play { flex-direction:column; font-size:clamp(9px,2.6vw,11px); }
-.game-page .media-controls .primary-play > span { white-space:nowrap; }
+#play-start {
+  position:absolute;
+  bottom:calc(100% - var(--pad-hit-top,calc(100% - 104px)) + 8px);
+  left:16px;
+  right:16px;
+  padding:8px 12px;
+  font-size:clamp(14px,4vw,18px);
+  pointer-events:auto;
+}
 .song-actions .primary-play { height:48px; padding:8px 10px; }
 .song-actions .difficulty-choice { height:48px; min-height:48px; }
 .song-actions .song-difficulty { height:48px; min-height:48px; }
 @media (hover:hover) {
   .song-actions .primary-play:hover,
-  .game-page .media-controls .primary-play:hover:not(:disabled) {
+  #play-start:hover:not(:disabled) {
     background:color-mix(in srgb,var(--lime) 29%,var(--surface-inset));
   }
 }
 .song-actions .primary-play:active,
-.game-page .media-controls .primary-play:active:not(:disabled) {
+#play-start:active:not(:disabled) {
   background:color-mix(in srgb,var(--lime) 17%,var(--surface-inset));
 }
 .song-actions .primary-play:focus-visible,
-.game-page .media-controls .primary-play:focus-visible { outline:2px solid var(--yellow); outline-offset:3px; }
-.game-page .media-controls .primary-play:disabled { background:var(--surface-inset); border-color:var(--border); color:var(--muted); opacity:.7; }
+#play-start:focus-visible { outline:2px solid var(--yellow); outline-offset:3px; }
+#play-start:disabled { background:var(--surface-inset); border-color:var(--border); color:var(--muted); opacity:.7; }
 @media (prefers-reduced-motion:reduce) {
-  .song-actions .primary-play,.game-page .media-controls .primary-play { transition:none; }
+  .song-actions .primary-play,#play-start { transition:none; }
 }

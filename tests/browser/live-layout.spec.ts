@@ -66,6 +66,5 @@ test('paused playback shows its status without the repeated note instructions',a
   await seekPlay(page,12);
   await page.evaluate(()=>(window as any).testVideo.pauseVideo());
   await expect(page.locator('#player-status')).toContainText('一時停止中');
-  await expect(page.locator('#stage-hint strong')).toContainText('ゲーム再開');
-  await expect(page.locator('#stage-hint')).not.toContainText(/ハートのバー|終点で離す/);
+  await expect(page.locator('#play-start')).toHaveText('ゲーム再開');
 });
