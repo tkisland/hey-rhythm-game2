@@ -53,7 +53,7 @@ test('unchanged paused and playing hints do not rewrite text or attributes each 
       await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
       let changes=0;
       const observer=new MutationObserver(records=>changes+=records.length);
-      observer.observe(document.querySelector('#stage-hint')!,{subtree:true,attributes:true,childList:true,characterData:true});
+      observer.observe(document.querySelector('#play-start')!,{subtree:true,attributes:true,childList:true,characterData:true});
       for(const node of document.querySelectorAll('.lane-judgement'))observer.observe(node,{attributes:true});
       for(let i=0;i<5;i++)await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
       observer.disconnect();return changes;

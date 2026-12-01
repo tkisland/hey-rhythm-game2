@@ -70,10 +70,6 @@ h1 { font-size:21px; line-height:1.25; letter-spacing:.3px; margin:0; font-weigh
 @keyframes pop { from { transform:scale(1.12); } to { transform:scale(1); } }
 .stage { position:relative; height:clamp(150px,35dvh,350px); touch-action:none; user-select:none; -webkit-user-select:none; }
 #game-canvas { width:100%; height:100%; display:block; }
-.stage-hint { position:absolute; top:40%; left:0; width:100%; text-align:center; pointer-events:none; display:flex; flex-direction:column; gap:7px; text-shadow:0 2px 15px #000; }
-.hint-kicker { font-size:11px; font-weight:800; letter-spacing:3px; color:var(--accent); }
-.stage-hint strong { font-size:15px; }
-.stage-hint > span:last-child { color:var(--muted); font-size:11px; }
 .controls-dock { margin-top:8px; border:1px solid var(--border); border-radius:12px; background:var(--surface-inset); padding:8px; }
 #control-status { text-align:center; color:var(--muted); font-size:10px; line-height:16px; margin:0 0 4px; min-height:16px; }
 .lane-buttons { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:4px; touch-action:none; user-select:none; -webkit-user-select:none; }
@@ -175,7 +171,6 @@ footer p { font-size:9px; line-height:1.7; margin:0; text-align:right; }
 .game .lane-button span { font-size:13px; line-height:15px; }
 .game .lane-button.pressed,.game .lane-button:active,.game .lane-button.holding { background:color-mix(in srgb,var(--lane) 22%,transparent); color:var(--lane); box-shadow:0 0 18px color-mix(in srgb,var(--lane) 50%,transparent),inset 0 0 12px color-mix(in srgb,var(--lane) 20%,transparent); border-color:var(--lane); }
 .game .lane-judgement { top:calc(var(--receptor-y) - 41px); max-width:130%; }
-.game .stage-hint { top:26%; }
 @media (max-width:760px), (hover:none) and (pointer:coarse) {
   :root { --surface-height:260px; --surface-top:calc(100svh - 260px); --surface-left:10px; --surface-width:calc(100% - 20px); }
   body:not(.editor-page):not(.menu-page) { padding-bottom:calc(var(--surface-height) + 16px); }
@@ -189,10 +184,6 @@ footer p { font-size:9px; line-height:1.7; margin:0; text-align:right; }
   body:not(.menu-page):not(.editor-page) h1 { font-size:14px; }
   body:not(.menu-page):not(.editor-page) .eyebrow { font-size:7px; margin-bottom:3px; }
   body:not(.menu-page):not(.editor-page) .playback-info { min-height:28px; }
-  .compact-viewport .game .stage-hint { gap:3px; }
-  .compact-viewport .stage-hint .hint-kicker { display:none; }
-  .compact-viewport .stage-hint strong { font-size:12px; }
-  .compact-viewport .stage-hint > span:last-child { font-size:9px; }
 }
 @media (orientation:landscape) and (max-height:500px) and (pointer:coarse) {
   #app { max-width:none; padding:8px max(10px,env(safe-area-inset-right)) 10px max(10px,env(safe-area-inset-left)); }
@@ -247,8 +238,6 @@ footer p { font-size:9px; line-height:1.7; margin:0; text-align:right; }
 .game-page .game { grid-column:1; grid-row:1; height:var(--surface-height,calc(100svh - 52px)); border:0; border-radius:16px 16px 0 0; background:#0b0915; box-shadow:0 0 0 1px #b78bc53b,0 0 32px #9957d414; }
 .game-page .game .stage { height:var(--surface-height,calc(100svh - 52px)); }
 .game-page .game #game-canvas { border-radius:16px 16px 0 0; }
-.game-page .game .stage-hint { top:30%; padding:0 20px; }
-.game-page .game .stage-hint strong { font-size:14px; }
 .game-page .settings-panel,.game-page .result { position:fixed; z-index:50; inset:12px; width:min(600px,calc(100% - 24px)); max-height:calc(100svh - 24px); margin:0 auto; overflow:auto; overscroll-behavior:contain; border-color:var(--border-strong); box-shadow:0 0 0 100vmax color-mix(in srgb,var(--backdrop) 85%,transparent); }
 .game-page .settings-panel { bottom:auto; }
 .settings-panel #flow-calibrate,.settings-panel #settings-close { min-height:44px; }

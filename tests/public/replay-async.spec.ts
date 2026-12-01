@@ -44,7 +44,7 @@ test('a seek timeout keeps notes unjudged and a retry can start from the first n
   await page.getByRole('button',{name:'もういちど遊ぶ',exact:true}).click();
   await page.clock.runFor(7000);
   await expect(page.locator('#result')).not.toBeVisible();
-  await expect(page.locator('#stage-hint')).toContainText('再試行');
+  await expect(page.locator('#control-status')).toContainText('再試行');
   await page.evaluate(()=>(window as any).restoreReplay());
   await page.locator('#restart').click();await page.clock.runFor(32);
   await page.evaluate(()=>(window as any).testVideo.liveClock=true);

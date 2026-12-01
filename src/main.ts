@@ -51,7 +51,7 @@ else void startGame(song,difficulty).catch(() => {
   element('player-error').hidden = false;
   element('player-error-message').textContent = '譜面を読み込めませんでした。接続を確認し、ページを再読み込みしてください。';
   element('player-status').textContent = '譜面の読み込みに失敗しました';
-  element('stage-hint').querySelector('strong')!.textContent = '譜面を読み込めませんでした';
+  element('control-status').textContent = '譜面を読み込めませんでした';
 });
 async function startGame(song: Song, difficulty:Difficulty): Promise<void> {
 element<HTMLAnchorElement>('player-video-link').href = songVideoUrl(song);
@@ -116,6 +116,8 @@ const judgementErrors = judgements.map(node => node.querySelector<HTMLElement>('
 const scoreFormat = new Intl.NumberFormat('ja-JP');
 const judgementTimes = Array<number>(6).fill(-Infinity);
 const controlStatus = element('control-status');
+const playStart = element<HTMLButtonElement>('play-start');
+const playAudio = element<HTMLButtonElement>('play-audio');
 const buttons = [...document.querySelectorAll<HTMLButtonElement>('.lane-button')];
 buttons.forEach((button, lane) => {
   decoratePenlight(button);
@@ -123,7 +125,7 @@ buttons.forEach((button, lane) => {
   setLaneColors(button.parentElement!, lane);
 });
 const unbindTargets = bindTargets(element<HTMLCanvasElement>('game-canvas'), buttons.map(button => button.parentElement!));
-const soundWarning = 'ノーツ音を有効にできません。「ゲームスタート」で再試行してください。';
+const soundWarning = 'ノーツ音を有効にできません。もう一度ボタンを押してください。';
 const sound = new TapSound(() => {
   const warning = soundWarning;
   element('sound-status').textContent = warning;
@@ -138,10 +140,8 @@ sound.tapSound = settings.tapSound;
 sound.delay = settings.soundDelay;
 const unbindLayout = bindDockLayout(document.querySelector('.stage')!, document.querySelector('.controls-dock')!);
 const unbindVenue = bindConcertVenue(element<HTMLCanvasElement>('game-canvas'), document.querySelector('.media-panel')!, document.querySelector('.live-layout')!);
-const result = element('result'), stageHint = element('stage-hint');
+const result = element('result');
 const ranking = !__ADMIN__ && !previewUid && !demoMode && import.meta.env.MODE !== 'pages' ? mountResultRanking(song.id,difficulty,online?.json ?? JSON.stringify(bundled!)) : null;
-const hintTitle = stageHint.querySelector('strong')!;
-const hintDescription = stageHint.querySelector<HTMLElement>('span:last-child')!;
 const status = element('player-status'), notice = element('game-notice');
 const restart = element<HTMLButtonElement>('restart');
 const settingsToggle = element<HTMLButtonElement>('settings-toggle');
@@ -381,17 +381,21 @@ function setState(next: number): void {
     [5]: '「ゲームスタート」を押してライブ開始！',
   };
   if (!failed) status.textContent = awaitingAudio ? 'ノーツ音の準備待ち ·「ゲームスタート」で開始' : clockStale ? '再生時刻の更新待ち · ノーツを停止中' : labels[next] ?? '「ゲームスタート」を押してライブ開始！';
-  const playStart = element<HTMLButtonElement>('play-start');
-  playStart.disabled = failed || next === -2;
-  const playLabel = awaitingAudio ? 'ゲームスタート' : next === PLAYER_STATE.PLAYING ? '♫ 音声' : next === PLAYER_STATE.PAUSED ? 'ゲーム再開' : 'ゲームスタート';
-  if (playStart.textContent !== playLabel) {
-    if (playLabel.startsWith('ゲーム')) {
-      const lead = document.createElement('span'), action = document.createElement('span');
-      lead.textContent = 'ゲーム'; action.textContent = playLabel.slice(3);
-      playStart.replaceChildren(lead, action);
-    } else playStart.textContent = playLabel;
+  updatePlaybackButtons();
+}
+function updatePlaybackButtons(): void {
+  const hideAudio = failed || state !== PLAYER_STATE.PLAYING;
+  const hideStart = !hideAudio || state === PLAYER_STATE.BUFFERING || state === PLAYER_STATE.ENDED ||
+    restartTarget !== null || !result.hidden;
+  const disableStart = failed || state === -2;
+  const label = state === PLAYER_STATE.PAUSED && !awaitingAudio ? 'ゲーム再開' : 'ゲームスタート';
+  if (playStart.textContent !== label) playStart.textContent = label;
+  if (playStart.disabled !== disableStart) playStart.disabled = disableStart;
+  if (playStart.hidden !== hideStart) {
+    if (hideStart && document.activeElement === playStart) canvas.focus({ preventScroll: true });
+    playStart.hidden = hideStart;
   }
-  playStart.setAttribute('aria-label', next === PLAYER_STATE.PLAYING ? 'ノーツ音を有効にする' : playLabel);
+  if (playAudio.hidden !== hideAudio) playAudio.hidden = hideAudio;
 }
 function showError(message: string): void {
   preparingPlayback = false; playRequest++;
@@ -402,7 +406,7 @@ function showError(message: string): void {
   element('player-error').hidden = false;
   status.textContent = '動画を再生できないため、ゲームを停止しています';
   restart.disabled = true;
-  element<HTMLButtonElement>('play-start').disabled = true;
+  updatePlaybackButtons();
 }
 function updateChartInfo(): void {
   element('chart-info').hidden = !__ADMIN__;
@@ -417,7 +421,6 @@ const disposePlayer = createYouTubePlayer({
     failed = false;
     element('player-error').hidden = true;
     restart.disabled = false;
-    element<HTMLButtonElement>('play-start').disabled = false;
     clock.reset();
     setState(instance.getPlayerState());
   },
@@ -487,7 +490,10 @@ element('result-replay').addEventListener('click', async () => {
   await restartGame();
   if (result.hidden) canvas.focus({preventScroll:true});
 }, {signal});
-element('play-start').addEventListener('click', async () => {
+playAudio.addEventListener('click', () => {
+  if (!failed && state === PLAYER_STATE.PLAYING) void preparePlayback();
+}, { signal });
+playStart.addEventListener('click', async () => {
   if (!player || failed || !await preparePlayback()) return;
   if (state === PLAYER_STATE.PLAYING) return;
   try { player.playVideo(); }
@@ -629,19 +635,7 @@ function frame(now: number): void {
   showResults();
   const holdingLanes = syncHoldSound(sample.playing, now);
   renderer.draw(engine.notes, sample.time, settings.travel, now, { inputOffsetMs: 0, playing: sample.playing, chart: engine.chart });
-  if (failed) {
-    if (stageHint.hidden) stageHint.hidden = false;
-    if (hintTitle.textContent !== '動画を再生できません') hintTitle.textContent = '動画を再生できません';
-    if (hintDescription.textContent !== '上のエラーメッセージをご確認ください') hintDescription.textContent = '上のエラーメッセージをご確認ください';
-    if (hintDescription.hidden) hintDescription.hidden = false;
-  } else {
-    const hidden = sample.playing || resultShown;
-    if (stageHint.hidden !== hidden) stageHint.hidden = hidden;
-    const hint = notice.textContent === soundWarning ? soundWarning : state === -2 ? 'YouTubeプレーヤーを読み込み中…' : awaitingAudio ? '「ゲームスタート」を押してライブ開始！' : restartTarget !== null ? restartMessage() : clockStale ? '再生時刻の更新を待っています' : state === PLAYER_STATE.PAUSED ? '「ゲーム再開」を押してライブ再開！' : state === PLAYER_STATE.BUFFERING ? '動画を読み込み中…' : state === PLAYER_STATE.ENDED ? resultMessage(engine.baseScore) : '「ゲームスタート」を押してライブ開始！';
-    if (hintTitle.textContent !== hint) hintTitle.textContent = hint;
-    if (hintDescription.textContent) hintDescription.textContent = '';
-    if (!hintDescription.hidden) hintDescription.hidden = true;
-  }
+  updatePlaybackButtons();
   judgements.forEach((feedback, lane) => {
     const holding = holdingLanes.has(lane);
     buttons[lane].classList.toggle('holding', holding);
@@ -651,10 +645,10 @@ function frame(now: number): void {
       if (judgementLabels[lane].textContent !== 'HOLD') judgementLabels[lane].textContent = 'HOLD';
     } else if (now - judgementTimes[lane] > 800 && !feedback.hidden) feedback.hidden = true;
   });
-  const guidance = failed ? '動画を再生できません' : awaitingAudio ? 'ノーツ音の準備待ち · 上の「ゲームスタート」で開始' : restartTarget !== null ? restartMessage() : clockStale ? '動画時刻の更新待ち' : sample.playing
+  const guidance = failed ? '動画を再生できません' : notice.textContent === soundWarning ? soundWarning : awaitingAudio ? 'ノーツ音の準備が必要です' : restartTarget !== null ? restartMessage() : clockStale ? '動画時刻の更新待ち' : sample.playing
     ? demoMode ? engine.finished ? '見本プレイ終了' : '見本プレイ中 · ボタンの光と操作のタイミングをチェック' : engine.finished ? 'FINISH! · リザルトをチェック' : sample.time < engine.chart.startTime
       ? `開始まで ${Math.max(0, engine.chart.startTime - sample.time).toFixed(1)}秒` : '上の横線でレスをキャッチ · S D F / J K L'
-    : state === PLAYER_STATE.PAUSED ? '「ゲーム再開」を押してライブ再開！' : state === PLAYER_STATE.BUFFERING ? '動画を読み込み中…' : '上の「ゲームスタート」でライブ開始！';
+    : state === -2 ? 'YouTubeプレーヤーを読み込み中…' : state === PLAYER_STATE.BUFFERING ? '動画を読み込み中…' : state === PLAYER_STATE.ENDED ? '動画の再生が終了しました' : '';
   if (controlStatus.textContent !== guidance) controlStatus.textContent = guidance;
   frames++;
   if (now - fpsStarted >= 500) { fps = frames * 1000 / (now - fpsStarted); frames = 0; fpsStarted = now; }

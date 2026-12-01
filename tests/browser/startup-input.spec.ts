@@ -10,13 +10,13 @@ test('video starts at zero, resume keeps its position and restart returns to zer
   expect(await page.evaluate(() => (window as any).testVideo.getCurrentTime())).toBe(0);
   await expect(page.locator('#chart-info')).toContainText('7.65秒〜 · 508 NOTES');
   await expect(page.getByRole('button',{name:'ゲームスタート',exact:true})).toBeEnabled();
-  await expect(page.locator('#stage-hint')).toContainText('「ゲームスタート」を押してライブ開始！');
+  await expect(page.locator('.media-controls #play-start')).toHaveCount(0);
+  await expect(page.getByText('LIVE STAGE', {exact:true})).toHaveCount(0);
   await page.locator('#play-start').click();
   expect(await page.evaluate(() => (window as any).testVideo.getCurrentTime())).toBeLessThan(.5);
   await expect(page.locator('#score')).toHaveText('0');
   await page.evaluate(() => { const v = (window as any).testVideo; v.pauseVideo(); v.seekTo(3.4); });
   await expect(page.getByRole('button',{name:'ゲーム再開',exact:true})).toBeEnabled();
-  await expect(page.locator('#stage-hint')).toContainText('「ゲーム再開」を押してライブ再開！');
   await page.locator('#play-start').click();
   const resumed = await page.evaluate(() => (window as any).testVideo.getCurrentTime()); expect(resumed).toBeGreaterThanOrEqual(3.4); expect(resumed).toBeLessThan(3.9);
   await page.locator('#restart').click();
@@ -30,15 +30,42 @@ test('the start button and all six pads stay reachable on small and landscape sc
   for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height }); await page.evaluate(() => scrollTo(0, 0));
     await expect.poll(() => page.evaluate(() => {
-      return ['#play-start', ...Array.from({ length: 6 }, (_, lane) => `.lane-button[data-lane="${lane}"]`)].every(selector => {
-        const node = document.querySelector(selector)!, r = node.getBoundingClientRect();
-        const target = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-        return r.top >= 0 && r.bottom <= innerHeight && (target === node || node.contains(target));
+      const start = document.querySelector('#play-start')!;
+      const pads = [...document.querySelectorAll('.lane-button')];
+      const startRect = start.getBoundingClientRect();
+      const firstPad = pads[0].getBoundingClientRect();
+      const gap = firstPad.top - startRect.bottom;
+      if (startRect.height < 44 || gap < 0 || gap > 16 || startRect.top < 0) return false;
+      const hit = (node: Element, x: number, y: number) => node.contains(document.elementFromPoint(x, y));
+      const bothThumbsReach = [pads[1], pads[4]].every(node => {
+        const pad = node.getBoundingClientRect();
+        return hit(start, pad.x + pad.width / 2, startRect.y + startRect.height / 2);
+      });
+      return bothThumbsReach && pads.every(node => {
+        const pad = node.getBoundingClientRect();
+        return pad.bottom <= innerHeight && hit(node, pad.x + pad.width / 2, pad.y + pad.height / 2);
       });
     })).toBe(true);
     expect(await page.locator('#play-start').evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true);
   }
-  await page.locator('#play-start').click();
+  const start = page.locator('#play-start');
+  if (info.project.name === 'mobile-touch') {
+    const tapAbovePad = async (lane: number) => {
+      const button = (await start.boundingBox())!;
+      const pad = (await page.locator('.lane-button').nth(lane).boundingBox())!;
+      await page.touchscreen.tap(pad.x + pad.width / 2, button.y + button.height / 2);
+    };
+    await tapAbovePad(1);
+    await expect(start).toBeHidden();
+    await page.evaluate(() => (window as any).testVideo.pauseVideo());
+    await expect(start).toHaveText('ゲーム再開');
+    await tapAbovePad(4);
+  } else {
+    await start.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#game-canvas')).toBeFocused();
+  }
+  await expect(start).toBeHidden();
   expect(await page.evaluate(() => (window as any).testVideo.getPlayerState())).toBe(1);
 });
 

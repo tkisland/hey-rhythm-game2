@@ -104,9 +104,12 @@ test('play buttons match difficulty heights and share the game start appearance 
   expect((await start.boundingBox())!.height).toBeGreaterThanOrEqual(48);
   expect(await start.evaluate(node=>node.scrollHeight<=node.clientHeight && node.scrollWidth<=node.clientWidth)).toBe(true);
  }
- await start.click();await expect(start).toHaveAttribute('aria-label','ノーツ音を有効にする');
+ await start.click();await expect(start).toBeHidden();
+ const audio=page.getByRole('button',{name:'ノーツ音を有効にする'});
+ await expect(audio).toBeVisible();
  await page.evaluate(()=>(window as any).testVideo.pauseVideo());
- await expect(start).toHaveText('ゲーム再開');await expect(start.locator('span')).toHaveText(['ゲーム','再開']);
+ await expect(audio).toBeHidden();
+ await expect(start).toBeVisible();await expect(start).toHaveText('ゲーム再開');
 });
 
 test('daily song changes at JST midnight while the menu stays open', async ({page}) => {
