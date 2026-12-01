@@ -258,7 +258,7 @@ function showResults(): void {
   element('result-base-score').textContent = scoreFormat.format(engine.baseScore);
   element('result-combo-bonus').textContent = `＋${scoreFormat.format(engine.comboBonus)}`;
   element('result-special-bonus').textContent = `＋${scoreFormat.format(engine.specialBonus)}`;
-  element('result-combo').textContent = `MAX COMBO ${engine.maxCombo}`;
+  element('result-combo').textContent = scoreFormat.format(engine.maxCombo);
   const counts = element('result-counts');
   counts.replaceChildren();
   for (const [name, count] of Object.entries(engine.counts)) {

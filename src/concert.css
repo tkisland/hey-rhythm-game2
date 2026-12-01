@@ -60,6 +60,12 @@
 .game-page .field-hud #max-combo { display:none; }
 .game-page .field-hud #score,.game-page .field-hud #combo { font-size:15px; }
 .game-page .field-hud .metric-label { font-size:7px; }
+.game-page .field-hud .stage-song-title,.game-page .field-hud .scoreboard {
+  padding-inline:6px;
+  border-radius:4px;
+  background:var(--surface-inset);
+}
+.game-page .field-hud #score,.game-page .field-hud #combo { text-shadow:none; }
 .game-page .media-panel .video-section {
   position:relative; grid-column:2; grid-row:2; width:240px; height:200px;
   box-shadow:0 0 0 2px var(--surface-inset),0 0 0 5px var(--border-strong),0 0 0 9px var(--surface),0 0 0 10px var(--border),0 0 24px var(--accent-tint);
@@ -78,9 +84,13 @@
 .game-page .media-controls { flex-direction:column; align-items:center; gap:8px; }
 .game-page .play-button { flex:none; width:100%; max-width:84px; min-height:44px; white-space:normal; overflow-wrap:anywhere; line-height:1.3; padding:6px 2px; font-size:11px; }
 .game-page .replay-button { height:44px; }
-.game-page .media-controls button { background-color:var(--surface-inset); border:1px solid var(--border); border-radius:8px; }
+.game-page .media-controls button,.game-page #settings-toggle { background:var(--surface-inset); border:1px solid var(--border); border-radius:8px; }
+.game-page #settings-toggle { font-size:12px; }
 .game-page .game .penlight-pad { border:1px solid color-mix(in srgb,var(--lane) 25%,transparent); background:linear-gradient(transparent,color-mix(in srgb,var(--lane-shadow) 32%,#100b1b)); box-shadow:0 0 12px color-mix(in srgb,var(--lane) 12%,transparent); }
 .game-page .game .penlight-art { top:8px; width:22px; height:calc(100% - 24px); max-height:84px; }
+.game-page .game .lane-control:not(:has(.pressed,.holding)) .lane-receptor {
+  box-shadow:0 0 5px color-mix(in srgb,var(--lane) 48%,transparent);
+}
 .game-page .game { position:relative; z-index:1; grid-column:1; grid-row:2; border-radius:0; }
 .game-page .game .stage,.game-page .game #game-canvas { border-radius:0; }
 .game-page .surface-field::before { border-top:0; border-radius:0 0 20px 20px; }
@@ -88,6 +98,7 @@
 @media (orientation:portrait) {
   .short-concert .game-page .media-panel .field-hud { position:absolute; top:0; left:0; width:calc((100% - 216px) / 2); height:200px; min-height:0; padding:0; flex-direction:column; justify-content:center; gap:10px; }
   .short-concert .game-page .field-hud .stage-song-title { max-width:100%; font-size:8px; overflow-wrap:anywhere; }
+  .short-concert .game-page .field-hud .stage-song-title,.short-concert .game-page .field-hud .scoreboard { padding-inline:4px; }
   .short-concert .game-page .field-hud .scoreboard,.short-concert .game-page .field-hud .scoreboard > div { flex-direction:column; align-items:center; gap:3px; }
   .short-concert .game-page .field-hud .scoreboard { gap:12px; }
   .short-concert .game-page .field-hud #score,.short-concert .game-page .field-hud #combo { font-size:10px; }
