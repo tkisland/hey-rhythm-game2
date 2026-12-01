@@ -83,7 +83,7 @@ test('invalid or unavailable preference storage keeps the default usable and doe
  await page.reload();await expect(page.locator('#song-sort')).toHaveValue('title');await expect(page.locator('.song-name').first()).toHaveText('カラフルポップレジスタンス');
 });
 
-test('play buttons fill the space beside the demo and share the game start appearance without clipping its label',async({page})=>{
+test('song play matches the demo height and shares the game start appearance',async({page})=>{
  await page.route('https://www.youtube.com/iframe_api',r=>r.fulfill({body:api}));
  await page.goto('/');
  for(const width of [320,390,1280]){
@@ -91,7 +91,9 @@ test('play buttons fill the space beside the demo and share the game start appea
   for(const card of await page.locator('.song-card').all()){
    const actions=(await card.locator('.song-actions').boundingBox())!;
    const play=(await card.locator('.song-play').boundingBox())!,demo=(await card.locator('.song-demo').boundingBox())!;
-   expect(play.height).toBeGreaterThanOrEqual(48);
+   expect(demo.height).toBe(44);
+   expect(play.height).toBe(demo.height);
+   expect(play.y).toBeCloseTo(demo.y);
    expect(play.x).toBeCloseTo(actions.x);
    expect(play.x+play.width).toBeCloseTo(demo.x-6);
    expect(demo.x+demo.width).toBeCloseTo(actions.x+actions.width);

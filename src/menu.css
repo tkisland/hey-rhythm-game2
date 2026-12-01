@@ -58,7 +58,7 @@
 .song-difficulty { width:100%; min-width:0; min-height:44px; max-width:100%; border:1px solid var(--border); border-radius:8px; padding:6px; background:var(--surface-inset); color:var(--text); font:inherit; }
 
 .song-actions .song-demo {
-  grid-column:auto; justify-self:end; align-self:center;
+  grid-column:auto; justify-self:end;
   display:inline-flex; align-items:center; justify-content:center;
   padding:6px; color:var(--muted); background:var(--surface-inset);
   border:1px solid var(--border); font-size:10px; font-weight:400;
