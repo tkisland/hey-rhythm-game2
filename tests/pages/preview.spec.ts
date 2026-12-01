@@ -51,11 +51,17 @@ test('finishes a normal play with a result and no ranking or sharing controls',a
 });
 
 test('opens and completes the sample play from the song card',async({page})=>{
-  await page.goto('./');await page.locator('[data-song="playful-romantic"] .song-demo').click();
+  await page.goto('./');
+  const demoLink=page.locator('[data-song="playful-romantic"] .song-demo');
+  await expect(demoLink).toHaveText('お手本プレイ');await demoLink.click();
   await expect.poll(()=>page.evaluate(()=>Boolean((window as any).testVideo))).toBe(true);await page.clock.runFor(100);
-  await expect(page.locator('#demo-badge')).toBeVisible();await page.locator('#play-start').click();
+  const demoStatus=page.getByText('お手本プレイ中',{exact:true});
+  await expect(demoStatus).toHaveCount(0);
+  await page.locator('#play-start').click();await page.clock.runFor(32);
+  await expect(demoStatus).toBeInViewport({ratio:1});
   for(let second=0;second<212;second++)await page.clock.fastForward(1000);
   await expect(page.locator('#result')).toBeVisible();
+  await expect(demoStatus).toHaveCount(0);
   await expect(page.locator('#result-counts div').filter({hasText:'PERFECT'}).locator('strong')).toHaveText('539');
   await expect(page.locator('#result-ranking')).toBeHidden();await expect(page.locator('#result-share')).toBeHidden();
 });
