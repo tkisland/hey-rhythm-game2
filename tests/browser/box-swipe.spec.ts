@@ -1,9 +1,9 @@
 import {test,expect} from '@playwright/test';
-import {api} from './mock-video';
+import {api, installVideoTestClock} from './mock-video';
 import type {Page} from '@playwright/test';
 
 test.beforeEach(async({page})=>{
-  await page.clock.install({time:new Date('2026-10-17T00:00:00Z')});
+  await installVideoTestClock(page, new Date('2026-10-17T00:00:00Z'));
   await page.clock.pauseAt(new Date('2026-10-17T00:00:01Z'));
   await page.route('https://www.youtube.com/iframe_api',route=>route.fulfill({body:api}));
   await page.addInitScript(()=>{

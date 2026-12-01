@@ -1,14 +1,14 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { api } from '../browser/mock-video';
+import { api, installVideoTestClock } from '../browser/mock-video';
 
 test.beforeEach(async ({page}) => {
   await page.route('https://www.youtube.com/iframe_api',route=>route.fulfill({body:api}));
   await page.route('https://fonts.googleapis.com/**',route=>route.fulfill({body:''}));
 });
 async function begin(page: Page) {
-  await page.clock.install(); await page.clock.pauseAt(new Date(Date.now()+1000));
+  await installVideoTestClock(page); await page.clock.pauseAt(new Date(Date.now()+1000));
   await page.goto('/game.html?sync=1');
   // The API script is asynchronous even with frozen timers; wait for construction before onReady.
   await expect.poll(()=>page.evaluate(()=>Boolean((window as any).testVideo))).toBe(true);

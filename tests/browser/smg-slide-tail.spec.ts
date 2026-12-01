@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {api} from './mock-video';
+import {api, installVideoTestClock} from './mock-video';
 import {readFileSync} from 'node:fs';
 const smg=JSON.parse(readFileSync(new URL('../../src/charts/smg005.json',import.meta.url),'utf8'));
 
@@ -7,7 +7,7 @@ for(const id of [267,302])for(const [offset,grade] of [[-.15,'GREAT'],[.15,'GREA
   test(`SMG ${id} release ${offset}s shows ${grade} without a subsequent MISS`,async({page},info)=>{
     const slide=smg.notes.find(n=>n.id===id)!,tailLane=slide.path!.at(-1)!.lane;
     const duplicate=smg.notes.find(n=>n.type==='tap'&&!n.gimmick&&n.time===slide.endTime&&n.lane===tailLane)!;
-    await page.clock.install();await page.clock.pauseAt(new Date(Date.now()+1000));
+    await installVideoTestClock(page);await page.clock.pauseAt(new Date(Date.now()+1000));
     await page.route('https://www.youtube.com/iframe_api',r=>r.fulfill({body:api}));
     await page.route('https://fonts.googleapis.com/**',r=>r.fulfill({body:''}));
     await page.addInitScript(chart=>{

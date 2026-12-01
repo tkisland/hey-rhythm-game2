@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
-import {api} from './mock-video';
+import {api, installVideoTestClock} from './mock-video';
 
 async function advanceTo(page:Page,time:number) {
   const current=await page.evaluate(()=>(window as any).testVideo.getCurrentTime());
@@ -8,7 +8,7 @@ async function advanceTo(page:Page,time:number) {
 }
 
 for(const slide of [false,true]) for(const error of [-.22,.22]) test(`${slide?'slide checkpoints and tail':'hold tail'} accept ${error<0?'early':'late'} 220ms input through the game controls`,async({page},info)=>{
-  await page.clock.install({time:new Date('2026-10-17T00:00:00Z')});
+  await installVideoTestClock(page, new Date('2026-10-17T00:00:00Z'));
   await page.clock.pauseAt(new Date('2026-10-17T00:00:01Z'));
   await page.route('https://www.youtube.com/iframe_api',route=>route.fulfill({body:api}));
   await page.addInitScript(slide=>{
@@ -38,7 +38,7 @@ for(const slide of [false,true]) for(const error of [-.22,.22]) test(`${slide?'s
   await expect(page.locator('#score')).toHaveText('0');
   if(touch) await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   else await page.keyboard.up(slide?'l':'s');
-  await expect(page.locator('#score')).toHaveText(slide?'500,675':'500,450');
+  await expect(page.locator('#score')).toHaveText(slide?'600,810':'600,540');
   await expect(page.locator('#combo')).toHaveText('1');
   await page.clock.runFor(1600);
   await expect(page.locator('#result h2')).toHaveText('レスが届いたLIVE！');

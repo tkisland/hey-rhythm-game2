@@ -1,13 +1,13 @@
 import {test,expect} from '@playwright/test';
 import {execFileSync} from 'node:child_process';
 import type {Page} from '@playwright/test';
-import {api} from '../browser/mock-video';
+import {api, installVideoTestClock} from '../browser/mock-video';
 
 test.beforeEach(async({page})=>{
   const container=process.env.RANKING_DB_CONTAINER;
   if(!container)throw new Error('Run npm run test:ranking to prepare isolated PHP/MySQL services.');
   execFileSync('docker',['exec','-i','--env','MYSQL_PWD=rhythm_root_pass',container,'mysql','-uroot','rhythm'],{input:'TRUNCATE TABLE rhythm_entries;TRUNCATE TABLE rhythm_sessions;TRUNCATE TABLE rhythm_rate_limits;'});
-  await page.clock.install({time:new Date('2026-10-27T00:00:00Z')});await page.clock.pauseAt(new Date('2026-10-27T00:00:01Z'));
+  await installVideoTestClock(page, new Date('2026-10-27T00:00:00Z'));await page.clock.pauseAt(new Date('2026-10-27T00:00:01Z'));
   await page.route('https://fonts.googleapis.com/**',r=>r.fulfill({body:''}));
   await page.route('https://www.youtube.com/iframe_api',r=>r.fulfill({body:api}));
   await page.route('https://firestore.googleapis.com/**',r=>r.fulfill({status:404,body:'{}'}));

@@ -1,9 +1,9 @@
 import { test, expect } from '@playwright/test';
-import { api, seekPlay } from './mock-video';
+import { api, installVideoTestClock, seekPlay } from './mock-video';
 
 test.beforeEach(async ({ page }) => {
   // Both chord inputs must share the intended song time, independent of CDP latency.
-  await page.clock.install({time:new Date('2026-10-16T00:00:00Z')});
+  await installVideoTestClock(page, new Date('2026-10-16T00:00:00Z'));
   await page.clock.pauseAt(new Date('2026-10-16T00:00:01Z'));
   await page.route('https://www.youtube.com/iframe_api', route => route.fulfill({ body: api }));
   await page.addInitScript(() => {

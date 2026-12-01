@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { api } from './mock-video';
+import { api, installVideoTestClock } from './mock-video';
 
 test.beforeEach(async ({ page }) => {
   await page.route('https://fonts.googleapis.com/**',route=>route.fulfill({body:''}));
@@ -42,7 +42,7 @@ test('all six thumb pads leave the complete timing window above the input row ac
 });
 
 test('two thumbs can hold the lower pads while the receptors and HOLD feedback remain above their contacts', async ({ page }) => {
-  await page.clock.install();
+  await installVideoTestClock(page);
   await page.clock.pauseAt(new Date(Date.now() + 1000));
   await page.evaluate(() => {
     const video = (window as any).testVideo;

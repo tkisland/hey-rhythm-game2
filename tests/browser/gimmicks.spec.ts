@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {readFileSync} from 'node:fs';
-import {api} from './mock-video';
+import {api, installVideoTestClock} from './mock-video';
 
 const sample=readFileSync(new URL('../../charts/source/oshi-gimmicks.mid',import.meta.url));
 const saved = (page: import('@playwright/test').Page) => page.evaluate(() => JSON.parse(localStorage.getItem('hey-rhythm-editor-v1')!));
@@ -42,7 +42,7 @@ test('edits DD and slide checkpoints through the browser and uses the real game 
   await page.locator('#try-game').click();await expect(page.locator('#chart-source')).toHaveValue('custom');
   await expect(page.locator('#play-start')).toBeEnabled();
   // Native key dispatch must not drift out of PERFECT while other browser suites run.
-  await page.clock.install();await page.clock.pauseAt(new Date(Date.now()+1000));
+  await installVideoTestClock(page);await page.clock.pauseAt(new Date(Date.now()+1000));
   await page.evaluate(()=>{const video=(window as any).testVideo;video.seekTo(9.75);video.playVideo();});
   await page.clock.runFor(250);await page.keyboard.down('s');
   await page.clock.runFor(1000);await page.keyboard.down('d');await page.keyboard.up('s');

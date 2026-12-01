@@ -30,6 +30,21 @@ window.YT = { Player: class {
   destroy() {}
 }};
 window.onYouTubeIframeAPIReady();`;
+
+/** Keep instant Playwright inputs on the same timeline as the controlled video clock. */
+export async function installVideoTestClock(page: Page, time?: Date): Promise<void> {
+  await page.clock.install({ time });
+  const alignInputTimestamps = () => {
+    for (const type of ['keydown', 'keyup', 'pointerdown', 'pointermove', 'pointerup', 'click']) {
+      window.addEventListener(type, event => {
+        Object.defineProperty(event, 'timeStamp', { value: performance.now() });
+      }, { capture: true });
+    }
+  };
+  await page.addInitScript(alignInputTimestamps);
+  await page.evaluate(alignInputTimestamps);
+}
+
 export async function seekPlay(page: Page, time: number) {
   // Ordinary seek tests use prepared audio. Cold iframe starts have dedicated coverage.
   await page.keyboard.press('Shift');
