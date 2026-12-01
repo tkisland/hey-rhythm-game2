@@ -50,7 +50,7 @@ test('compact cards use video thumbnails with equal touch targets and survive mi
  await expect(first.locator('.song-play')).toBeVisible();
 });
 
-test('sorts by reading and release date, preserves selection and filtering, and remembers the preference',async({page})=>{
+test('sorts by reading and release date, preserves filtering, and remembers the preference',async({page})=>{
  const order=()=>page.locator('.song-name').allTextContents();
  const titleOrder=['カラフルポップレジスタンス','SUPER MOMMY GIRLS','Happy Go Round','ビスケットケース','PLAYFUL ROMANTIC','BABY BABY BABY','Hey!Yummy!','POJI POJI GO','MAGNET','夜空ウィズユー','LOOK!!'];
  const oldest=['LOOK!!','MAGNET','ビスケットケース','SUPER MOMMY GIRLS','Hey!Yummy!','POJI POJI GO','PLAYFUL ROMANTIC','夜空ウィズユー','BABY BABY BABY','カラフルポップレジスタンス','Happy Go Round'];
@@ -59,14 +59,11 @@ test('sorts by reading and release date, preserves selection and filtering, and 
  const sort=page.locator('#song-sort');
  await expect(sort.locator('option')).toHaveText(['曲名順','リリース順（新しい順）','リリース順（古い順）']);
  await expect(sort).toHaveValue('title');await expect.poll(order).toEqual(titleOrder);
- const smg=page.locator('[data-song="super-mommy-girls"]');await smg.locator('.song-difficulty').selectOption('easy');
  await sort.selectOption('release-asc');await expect.poll(order).toEqual(oldest);
- await expect(smg.locator('.song-difficulty')).toHaveValue('easy');await expect(smg.locator('.song-play')).toHaveCount(0);
  await page.locator('#song-search-toggle').click();await page.locator('#song-search').fill('go');
  await expect.poll(order).toEqual(['POJI POJI GO','Happy Go Round']);
  await sort.selectOption('release-desc');await expect.poll(order).toEqual(['Happy Go Round','POJI POJI GO']);
  await page.locator('#song-search').focus();await page.keyboard.press('Escape');await expect.poll(order).toEqual(newest);
- await expect(smg.locator('.song-difficulty')).toHaveValue('easy');
  await page.reload();await expect(sort).toHaveValue('release-desc');await expect.poll(order).toEqual(newest);
  await page.setViewportSize({width:320,height:740});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -86,14 +83,18 @@ test('invalid or unavailable preference storage keeps the default usable and doe
  await page.reload();await expect(page.locator('#song-sort')).toHaveValue('title');await expect(page.locator('.song-name').first()).toHaveText('カラフルポップレジスタンス');
 });
 
-test('play buttons match difficulty heights and share the game start appearance without clipping its label',async({page})=>{
+test('play buttons fill the space beside the demo and share the game start appearance without clipping its label',async({page})=>{
  await page.route('https://www.youtube.com/iframe_api',r=>r.fulfill({body:api}));
  await page.goto('/');
  for(const width of [320,390,1280]){
   await page.setViewportSize({width,height:900});
   for(const card of await page.locator('.song-card').all()){
-   const play=(await card.locator('.song-play').boundingBox())!,level=(await card.locator('.song-difficulty').boundingBox())!;
-   expect(play.height).toBe(level.height);expect(play.height).toBeGreaterThanOrEqual(48);
+   const actions=(await card.locator('.song-actions').boundingBox())!;
+   const play=(await card.locator('.song-play').boundingBox())!,demo=(await card.locator('.song-demo').boundingBox())!;
+   expect(play.height).toBeGreaterThanOrEqual(48);
+   expect(play.x).toBeCloseTo(actions.x);
+   expect(play.x+play.width).toBeCloseTo(demo.x-6);
+   expect(demo.x+demo.width).toBeCloseTo(actions.x+actions.width);
   }
  }
  const appearance=await page.locator('.song-play').first().evaluate(node=>{

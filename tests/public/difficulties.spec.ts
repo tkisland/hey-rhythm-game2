@@ -9,17 +9,13 @@ test.beforeEach(async({page})=>{
   await page.route('https://fonts.googleapis.com/**',r=>r.fulfill({body:''}));
   await page.route('https://www.youtube.com/iframe_api',r=>r.fulfill({body:api}));
 });
-test('only normal is playable and retained easy/hard charts are marked as preparing',async({page})=>{
+test('songs with one public chart have no difficulty picker and link directly to play and demo',async({page})=>{
   await page.goto('/');
   for(const song of SONGS.map(song=>song.id)){
-    const card=page.locator(`[data-song="${song}"]`),select=card.locator('.song-difficulty');
-    await expect(select).toHaveValue('normal');await expect(select.locator('option')).toHaveCount(3);
-    for(const [level,label] of [['easy','かんたん'],['hard','むずかしい']]) {
-      await expect(select.locator(`option[value="${level}"]`)).toHaveText(`${label}（準備中）`);
-      await select.selectOption(level);await expect(card.locator('.song-play')).toHaveCount(0);
-      await expect(card.locator('.song-unavailable')).toHaveText('準備中');
-    }
-    await select.selectOption('normal');await expect(card.locator('.song-play')).toBeVisible();
+    const card=page.locator(`[data-song="${song}"]`);
+    await expect(card.locator('.song-difficulty')).toHaveCount(0);
+    await expect(card.locator('.song-play')).toHaveAttribute('href',`./game.html?song=${song}`);
+    await expect(card.locator('.song-demo')).toHaveAttribute('href',`./game.html?song=${song}&mode=demo`);
   }
   await page.locator('[data-song="biscuit-case"] .song-play').click();await expect(page.locator('#restart')).toBeEnabled();
   await expect(page.locator('#song-difficulty')).toHaveText('ふつう');
@@ -105,7 +101,6 @@ test('selects Hey!Yummy! at the supplied video with 557 normal notes', async ({p
   await page.goto('/');
   await searchSongs(page, 'Hey!Yummy!');
   const card = page.locator('[data-song="hey-yummy"]');
-  await expect(card.locator('.song-difficulty')).toHaveValue('normal');
   await expect(card.locator('.song-meta')).toHaveText('150 BPM · 557 NOTES');
   await card.locator('.song-play').click();
   await expect(page).toHaveURL(/game\.html\?song=hey-yummy$/);
@@ -120,7 +115,6 @@ test('selects LOOK!! with the supplied video and 521-note normal chart', async (
   await page.goto('/');
   await searchSongs(page, 'LOOK!!');
   const card = page.locator('[data-song="look"]');
-  await expect(card.locator('.song-difficulty')).toHaveValue('normal');
   await expect(card.locator('.song-meta')).toHaveText('125 BPM · 521 NOTES');
   await card.locator('.song-play').click();
   await expect(page).toHaveURL(/game\.html\?song=look$/);
@@ -135,7 +129,6 @@ test('selects BABY BABY BABY with the supplied video and 667-note normal chart',
   await page.goto('/');
   await searchSongs(page, 'BABY BABY BABY');
   const card = page.locator('[data-song="baby-baby-baby"]');
-  await expect(card.locator('.song-difficulty')).toHaveValue('normal');
   await expect(card.locator('.song-meta')).toHaveText('200 BPM · 667 NOTES');
   await card.locator('.song-play').click();
   await expect(page).toHaveURL(/game\.html\?song=baby-baby-baby$/);
@@ -151,7 +144,6 @@ test('selects カラフルポップレジスタンス and judges its first hold 
   await page.goto('/');
   await searchSongs(page, 'カラフルポップレジスタンス');
   const card = page.locator('[data-song="colorful-pop-resistance"]');
-  await expect(card.locator('.song-difficulty')).toHaveValue('normal');
   await expect(card.locator('.song-meta')).toHaveText('156 BPM · 577 NOTES');
   await card.locator('.song-play').click();
   await expect(page).toHaveURL(/game\.html\?song=colorful-pop-resistance$/);
@@ -177,7 +169,6 @@ test('selects MAGNET and judges the first note at 4.5 seconds', async ({page}) =
   await page.goto('/');
   await searchSongs(page, 'MAGNET');
   const card = page.locator('[data-song="magnet"]');
-  await expect(card.locator('.song-difficulty')).toHaveValue('normal');
   await expect(card.locator('.song-meta')).toHaveText('143 BPM · 630 NOTES');
   await card.locator('.song-play').click();
   await expect(page).toHaveURL(/game\.html\?song=magnet$/);
