@@ -37,8 +37,6 @@ test('opens a labelled demonstration, ignores manual input, completes and replay
   await page.clock.runFor(7670);await expect(page.locator('#score')).toHaveText('1,968');
 });
 test('unpublished levels stay unavailable and normal play remains manual',async({page})=>{
-  await page.goto('/');const card=page.locator('[data-song="biscuit-case"]');
-  await card.locator('.song-difficulty').selectOption('easy');await expect(card.locator('.song-demo')).toHaveCount(0);
   await page.goto('/game.html?song=biscuit-case&difficulty=easy&mode=demo');await expect(page).toHaveURL(/unavailable-song=1/);
   await page.goto('/game.html');
   await expect.poll(()=>page.evaluate(()=>Boolean((window as any).testVideo))).toBe(true);

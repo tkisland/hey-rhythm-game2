@@ -64,26 +64,47 @@ function render(): void {
   document.getElementById('song-count')!.textContent = `${songs.length}曲 / 全${SONGS.length}曲`;
   document.getElementById('song-empty')!.hidden = songs.length > 0;
   songs.forEach(song => {
-    const difficulty=selected.get(song.id) ?? DEFAULT_DIFFICULTY;
-    const saved = __ADMIN__ ? savedChart(song,difficulty) : null, bundled = (__ADMIN__ || isPublicDifficulty(song,difficulty)) ? online.get(chartKey(song,difficulty)) ?? bundledChart(song,difficulty) : null, card = node('article', 'song-card'); card.dataset.song = song.id;
+    const publicCharts = new Map<Difficulty, Chart>();
+    if (!__ADMIN__) {
+      for (const {id} of DIFFICULTIES) {
+        if (!isPublicDifficulty(song, id)) continue;
+        const chart = online.get(chartKey(song, id)) ?? bundledChart(song, id);
+        if (chart) publicCharts.set(id, chart);
+      }
+    }
+    const levels = __ADMIN__ ? DIFFICULTIES : DIFFICULTIES.filter(({id}) => publicCharts.has(id));
+    const defaultLevel = __ADMIN__ || publicCharts.has(DEFAULT_DIFFICULTY) ? DEFAULT_DIFFICULTY : levels[0]?.id ?? DEFAULT_DIFFICULTY;
+    const difficulty = selected.get(song.id) ?? defaultLevel;
+    const saved = __ADMIN__ ? savedChart(song, difficulty) : null;
+    const bundled = __ADMIN__ ? bundledChart(song, difficulty) : publicCharts.get(difficulty);
+    const card = node('article', 'song-card'); card.dataset.song = song.id;
     const artwork = songArt(song);
     const body = node('div', 'song-card-body');
     body.append(node('h2', 'song-name', song.title));
     if (song.artist !== 'Hey!Mommy!') body.append(node('p', 'song-artist', song.artist));
     body.append(node('p', 'song-meta', bundled ? `${__ADMIN__ ? `${(song.charts?.[difficulty] ?? song.chartId)?.toUpperCase()} · ` : ''}${tempoLabel(bundled)} BPM · ${playableNotes(bundled.notes).length} NOTES` : __ADMIN__ ? `練習譜面 ${song.bpm} BPM` : '譜面の準備中'));
-    const levelLabel=node('label','difficulty-choice'), level=node('select','song-difficulty');level.id=`difficulty-${song.id}`;
-    level.setAttribute('aria-label',`${song.title}の難易度`);
-    for(const item of DIFFICULTIES){
-      const available=isPublicDifficulty(song,item.id) && (online.has(chartKey(song,item.id)) || !!bundledChart(song,item.id));
-      const option=node('option','',`${item.label}${available || __ADMIN__ ? '' : '（準備中）'}`);option.value=item.id;level.append(option);
-    }
-    level.value=difficulty;
-    level.addEventListener('change',()=>{const next=findDifficulty(level.value);if(next){selected.set(song.id,next);render();}});
-    levelLabel.append(level);
     if (__ADMIN__) body.append(node('p', 'saved-summary', saved ? `保存譜面あり · ${playableNotes(saved.notes).length} NOTES` : '管理者の下書きはまだありません。編集から作成できます。'));
     const actions = node('div', 'song-actions');
-    if(!__ADMIN__)actions.classList.add('player-difficulty-actions');
-    actions.append(levelLabel);
+    if (!__ADMIN__) actions.classList.add('player-actions');
+    if (__ADMIN__ || levels.length > 1) {
+      if (!__ADMIN__) actions.classList.add('player-difficulty-actions');
+      const levelLabel = node('label', 'difficulty-choice');
+      const level = node('select', 'song-difficulty');
+      level.id = `difficulty-${song.id}`;
+      level.setAttribute('aria-label', `${song.title}の難易度`);
+      for (const item of levels) {
+        const option = node('option', '', item.label);
+        option.value = item.id;
+        level.append(option);
+      }
+      level.value = difficulty;
+      level.addEventListener('change', () => {
+        const next = findDifficulty(level.value);
+        if (next) { selected.set(song.id, next); render(); }
+      });
+      levelLabel.append(level);
+      actions.append(levelLabel);
+    }
     if (bundled || __ADMIN__) {
       const play = node('a', 'song-play primary-play', __ADMIN__ ? bundled ? '収録譜面で遊ぶ' : '練習譜面で遊ぶ' : 'プレイ');
       play.href = __ADMIN__ ? songUrl(song, 'game', bundled ? 'bundled' : 'test',difficulty) : songUrl(song, 'game',false,difficulty);
