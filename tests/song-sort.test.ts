@@ -8,16 +8,21 @@ it('orders the catalog by the supplied Japanese readings without changing catalo
  expect(titles('title')).toEqual(['カラフルポップレジスタンス','SUPER MOMMY GIRLS','Happy Go Round','ビスケットケース','PLAYFUL ROMANTIC','BABY BABY BABY','Hey!Yummy!','POJI POJI GO','夜空ウィズユー','LOOK!!']);
  expect(SONGS).toEqual(before);
 });
-it('uses the supplied first release dates, not video publication or game addition order',()=>{
- expect(SONGS.map(s=>[s.reading,s.releaseDate])).toEqual([
-  ['すーぱーまみーがーるず','2024-09-01'],['びすけっとけーす','2022-07-08'],
-  ['ぷれいふるろまんてぃっく','2025-12-12'],['はっぴーごーらうんど','2026-09-01'],
-  ['ぽじぽじごー','2025-07-29'],['よぞらうぃずゆー','2026-05-20'],['へいやみー',undefined],['るっく',undefined],['べいびーべいびーべいびー',undefined],
-  ['からふるぽっぷれじすたんす',undefined],
- ]);
- const oldest=['ビスケットケース','SUPER MOMMY GIRLS','POJI POJI GO','PLAYFUL ROMANTIC','夜空ウィズユー','Happy Go Round'];
- const unknown=['カラフルポップレジスタンス','BABY BABY BABY','Hey!Yummy!','LOOK!!'];
- expect(titles('release-asc')).toEqual([...oldest,...unknown]);expect(titles('release-desc')).toEqual([...[...oldest].reverse(),...unknown]);
+it('orders all songs by their official first release dates',()=>{
+ const releases=[
+  ['LOOK!!','2022-01-28'],
+  ['ビスケットケース','2022-07-08'],
+  ['SUPER MOMMY GIRLS','2024-09-01'],
+  ['Hey!Yummy!','2025-07-07'],
+  ['POJI POJI GO','2025-07-29'],
+  ['PLAYFUL ROMANTIC','2025-12-12'],
+  ['夜空ウィズユー','2026-05-20'],
+  ['BABY BABY BABY','2026-06-02'],
+  ['カラフルポップレジスタンス','2026-07-02'],
+  ['Happy Go Round','2026-09-01'],
+ ];
+ expect(sortSongs(SONGS,'release-asc').map(song=>[song.title,song.releaseDate])).toEqual(releases);
+ expect(titles('release-desc')).toEqual(releases.map(([title])=>title).reverse());
 });
 it('keeps unknown dates last in either direction and breaks ties by reading then stable ID',()=>{
  const base=SONGS[0];
