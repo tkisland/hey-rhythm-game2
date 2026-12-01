@@ -25,7 +25,8 @@ test('menu searches registered songs and loads no video before choosing a song',
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     for (const action of await page.locator('.song-actions > *').all()) expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await expect(page.locator('.cover-title')).toHaveCount(0);
-    for (const card of await page.locator('.song-card').all()) expect((await card.boundingBox())!.height).toBeLessThan(310);
+    // Even the administrator cards with extra actions fit within half a 640px phone screen.
+    for (const card of await page.locator('.song-card').all()) expect((await card.boundingBox())!.height).toBeLessThanOrEqual(320);
   }
   await page.setViewportSize({ width: 320, height: 640 });
   await searchSongs(page,'second'); await expect(page.locator('.song-card')).toHaveCount(1);

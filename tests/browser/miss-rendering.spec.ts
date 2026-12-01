@@ -11,9 +11,12 @@ test('unattended dense notes do not restart MISS animations or rewrite unchanged
     localStorage.setItem('hey-rhythm-custom-chart-v1',JSON.stringify({videoId:'pJDfWpZ7CI4',title:'dense misses',bpm:200,startTime:2,
       notes:[...Array.from({length:100},(_,i)=>({id:i+1,time:2+Math.floor(i/5)*.15,lane:i%5,type:'tap'})),{id:101,time:6,lane:5,type:'tap'}]}));
   });
-  await page.goto('/game.html?chart=custom');await page.clock.runFor(100);await expect(page.locator('#restart')).toBeEnabled();
+  await page.goto('/game.html?chart=custom');
+  await expect.poll(()=>page.evaluate(()=>Boolean((window as any).testVideo))).toBe(true);
+  await page.clock.runFor(100);await expect(page.locator('#restart')).toBeEnabled();
   const geometry=await page.locator('#game-canvas').boundingBox();
-  await page.evaluate(()=>{
+  await page.evaluate(async()=>{
+    const {LANE_COLORS}=await import('/src/colors.ts');
     const state=(window as any).missWork={animations:0,labels:0,score:0,motion:[] as {at:number;y:number}[]};
     const animate=Element.prototype.animate;
     Element.prototype.animate=function(...args){if(this.classList.contains('lane-judgement'))state.animations++;return animate.apply(this,args);};
@@ -24,7 +27,7 @@ test('unattended dense notes do not restart MISS animations or rewrite unchanged
     const round=CanvasRenderingContext2D.prototype.roundRect;
     CanvasRenderingContext2D.prototype.roundRect=function(...args){
       // Only the yellow sentinel moves while the other five lanes repeatedly MISS.
-      if(this.canvas.id==='game-canvas'&&this.fillStyle==='#ffe779')state.motion.push({at:performance.now(),y:args[1]+args[3]/2});
+      if(this.canvas.id==='game-canvas'&&this.fillStyle===LANE_COLORS[5])state.motion.push({at:performance.now(),y:args[1]+args[3]/2});
       return round.apply(this,args);
     };
     (window as any).testVideo.playVideo();

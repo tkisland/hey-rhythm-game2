@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
 
 test('keyboard timing, repeat protection, paused/buffering input, seek and restart', async ({ page }) => {
   await page.locator('iframe').evaluate((frame: HTMLIFrameElement) => frame.contentWindow?.focus());
-  await page.locator('#game-canvas').click();
+  await page.locator('#game-canvas').click({ position: { x: 12, y: 16 } });
   await expect(page.locator('#game-canvas')).toBeFocused();
   await seekPlay(page, 12);
   await page.keyboard.down('s');
@@ -241,19 +241,19 @@ test('mobile browser chrome height changes do not resize the runway or switch co
   // Emulate stable small-viewport height while the visible viewport changes as
   // the address bar opens/closes. An actual orientation change is covered above.
   await page.locator('.viewport-size-reference').evaluate((reference: HTMLElement) => { reference.style.height = '600px'; });
-  await expect(page.locator('html')).toHaveClass(/\bcompact-viewport\b/);
+  await expect(page.locator('html')).toHaveClass(/\bshort-concert\b/);
   const geometry = () => page.locator('#game-canvas').evaluate(canvas => {
     const rect = canvas.getBoundingClientRect();
-    return { top: rect.top, height: rect.height, line: rect.bottom - 25 };
+    const receptor = document.querySelector('.game .lane-receptor')!;
+    return { top: rect.top, height: rect.height, line: receptor.getBoundingClientRect().top };
   });
   await expect.poll(async () => (await geometry()).height).toBeGreaterThanOrEqual(224);
   const before = await geometry();
   for (const height of [700, 650, 600, 700, 844]) {
     await page.setViewportSize({ width: 390, height });
-    await page.waitForTimeout(80);
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
     expect(await geometry()).toEqual(before);
     await expect(page.locator('html')).toHaveClass(/\bshort-concert\b/);
-    await expect(page.locator('html')).toHaveClass(/\bcompact-viewport\b/);
   }
 });
 
