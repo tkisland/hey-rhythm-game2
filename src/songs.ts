@@ -18,6 +18,8 @@ export interface Song {
   tempoChanges?: readonly { time: number; bpm: number }[];
   tempoEstimated?: boolean;
 }
+
+// Release dates follow the artist's official discography: https://official.heymommy.jp/discography
 export const DEFAULT_SONG: Song = {
   id: 'super-mommy-girls', title: 'SUPER MOMMY GIRLS', artist: 'Hey!Mommy!',
   reading: 'すーぱーまみーがーるず', releaseDate: '2024-09-01',
@@ -63,22 +65,22 @@ export const YOZORA_WITH_YOU: Song = {
 };
 export const HEY_YUMMY: Song = {
   id: 'hey-yummy', title: 'Hey!Yummy!', artist: 'Hey!Mommy!',
-  reading: 'へいやみー',
+  reading: 'へいやみー', releaseDate: '2025-07-07',
   videoId: '5c1vfetSi8E', bpm: 150, startTime: 7, chartId: 'yummy001', publicDifficulties: ['normal'],
 };
 export const LOOK: Song = {
   id: 'look', title: 'LOOK!!', artist: 'Hey!Mommy!',
-  reading: 'るっく',
+  reading: 'るっく', releaseDate: '2022-01-28',
   videoId: 'vibCuo-dj6c', bpm: 125.000260417, startTime: 0, chartId: 'look001', publicDifficulties: ['normal'],
 };
 export const BABY_BABY_BABY: Song = {
   id: 'baby-baby-baby', title: 'BABY BABY BABY', artist: 'Hey!Mommy!',
-  reading: 'べいびーべいびーべいびー',
+  reading: 'べいびーべいびーべいびー', releaseDate: '2026-06-02',
   videoId: 'wBlGw7de43g', bpm: 200, startTime: 1, chartId: 'baby001', publicDifficulties: ['normal'],
 };
 export const COLORFUL_POP_RESISTANCE: Song = {
   id: 'colorful-pop-resistance', title: 'カラフルポップレジスタンス', artist: 'Hey!Mommy!',
-  reading: 'からふるぽっぷれじすたんす',
+  reading: 'からふるぽっぷれじすたんす', releaseDate: '2026-07-02',
   videoId: '6-DZ0J0YqE8', bpm: 156.000156, startTime: 0, chartId: 'colorfulpop001', publicDifficulties: ['normal'],
 };
 /** Register additional songs here; routing and storage use the stable ID. */
