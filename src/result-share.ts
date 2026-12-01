@@ -7,10 +7,10 @@ const publicSite='https://hey.jpn.org/rhythm/';
 const numbers=new Intl.NumberFormat('ja-JP');
 
 /** An ordinary user-activated link; no X SDK, credentials or requests during play. */
-export function resultShareUrl(song:Song,difficulty:Difficulty,result:{score:number;baseScore:number;maxCombo:number;skipped:number},shareId?:string):string {
+export function resultShareUrl(song:Song,difficulty:Difficulty,result:{score:number;maxCombo:number;skipped:number},shareId?:string):string {
   const text=[
     '#HeyRhythm',
-    resultMessage(result.baseScore)+(result.skipped>0?`（シークでスキップ：${numbers.format(result.skipped)}ノーツ）`:''),
+    resultMessage(result.score)+(result.skipped>0?`（シークでスキップ：${numbers.format(result.skipped)}ノーツ）`:''),
     `${song.title} / ${difficultyLabel(difficulty)}`,
     `SCORE：${numbers.format(result.score)}`,
     `MAX COMBO：${numbers.format(result.maxCombo)}`,

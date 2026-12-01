@@ -253,7 +253,7 @@ function showResults(): void {
   resultShown = true;
   result.hidden = false;
   element('show-result').hidden = false;
-  element('result-message').textContent = resultMessage(engine.baseScore);
+  element('result-message').textContent = resultMessage(engine.score);
   element('result-score').textContent = scoreFormat.format(engine.score);
   element('result-base-score').textContent = scoreFormat.format(engine.baseScore);
   element('result-combo-bonus').textContent = `＋${scoreFormat.format(engine.comboBonus)}`;
@@ -273,7 +273,7 @@ function showResults(): void {
   void ranking?.show(finishedResult,eligible);
   if(!__ADMIN__&&!previewUid&&!demoMode&&import.meta.env.MODE!=='pages'){
     const share=element<HTMLAnchorElement>('result-share'),shareStatus=element('result-share-status'),retry=element<HTMLButtonElement>('result-share-retry');
-    const display={score:engine.score,baseScore:engine.baseScore,maxCombo:engine.maxCombo,skipped:engine.skipped};
+    const display={score:engine.score,maxCombo:engine.maxCombo,skipped:engine.skipped};
     const generation=++shareGeneration;
     share.href=resultShareUrl(song,difficulty,display);share.hidden=false;
     const prepare=()=>{

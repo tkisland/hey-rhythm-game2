@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {api, installVideoTestClock} from './mock-video';
 
-test('the result displays base, both bonuses and their total, and replay clears all three',async({page})=>{
+test('the result displays the score breakdown, uses the total for its message and resets on replay',async({page})=>{
   await installVideoTestClock(page);await page.clock.pauseAt(new Date(Date.now()+1000));
   await page.route('https://fonts.googleapis.com/**',r=>r.fulfill({body:''}));
   await page.route('https://www.youtube.com/iframe_api',r=>r.fulfill({body:api}));
@@ -23,17 +23,17 @@ test('the result displays base, both bonuses and their total, and replay clears 
   }
   await page.clock.runFor(300);await page.keyboard.down('s');
   await page.clock.runFor(2000);await page.keyboard.up('s');
-  await page.clock.runFor(1000);await page.keyboard.press('l');
+  await page.clock.runFor(1080);await page.keyboard.press('l');
   await page.clock.runFor(1700);
   await expect(page.locator('#result')).toBeVisible();
-  await expect(page.locator('#result-message')).toHaveText('伝説のLIVE！');
+  await expect(page.locator('#result-message')).toHaveText('100万点達成のLIVE！');
   await expect(page.locator('.result-headline span')).toHaveText(['合計スコア', '最大コンボ']);
   await expect(page.locator('#result-combo')).toHaveText('22');
-  await expect(page.locator('#result-counts strong')).toHaveText(['22', '0', '0', '0']);
-  await expect(page.locator('#result-base-score')).toHaveText('1,000,000');
-  await expect(page.locator('#result-combo-bonus')).toHaveText('＋10,909');
-  await expect(page.locator('#result-special-bonus')).toHaveText('＋1,050');
-  await expect(page.locator('#result-score')).toHaveText('1,011,959');
+  await expect(page.locator('#result-counts strong')).toHaveText(['21', '1', '0', '0']);
+  await expect(page.locator('#result-base-score')).toHaveText('990,909');
+  await expect(page.locator('#result-combo-bonus')).toHaveText('＋10,636');
+  await expect(page.locator('#result-special-bonus')).toHaveText('＋960');
+  await expect(page.locator('#result-score')).toHaveText('1,002,505');
   await expect(page.locator('#result-accuracy')).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   if(test.info().project.name==='mobile-touch')await page.screenshot({path:test.info().outputPath('score-breakdown.png')});
