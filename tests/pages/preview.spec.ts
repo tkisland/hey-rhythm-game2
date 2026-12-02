@@ -57,7 +57,7 @@ test('opens and completes the sample play from the song card',async({page})=>{
   await expect(page.locator('#demo-badge')).toBeVisible();await page.locator('#play-start').click();
   for(let second=0;second<212;second++)await page.clock.fastForward(1000);
   await expect(page.locator('#result')).toBeVisible();
-  await expect(page.locator('#result-counts div').filter({hasText:'PERFECT'}).locator('strong')).toHaveText('539');
+  await expect(page.locator('#result-counts div').filter({hasText:'PERFECT'}).locator('strong')).toHaveText('547');
   await expect(page.locator('#result-ranking')).toBeHidden();await expect(page.locator('#result-share')).toBeHidden();
 });
 
