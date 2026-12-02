@@ -36,7 +36,7 @@ test('the start button and all six pads stay reachable on small and landscape sc
       const startRect = start.getBoundingClientRect();
       const controlsTop = Math.min(...[...pads, ...receptors].map(node => node.getBoundingClientRect().top));
       const gap = controlsTop - startRect.bottom;
-      if (startRect.height < 48 || gap < 7 || gap > 9 || startRect.top < 0 || startRect.bottom > innerHeight) return false;
+      if (startRect.height < 48 || Math.abs(gap - 12) > 1 || startRect.top < 0 || startRect.bottom > innerHeight) return false;
       const hit = (node: Element, x: number, y: number) => node.contains(document.elementFromPoint(x, y));
       const bothThumbsReach = [pads[1], pads[4]].every(node => {
         const pad = node.getBoundingClientRect();

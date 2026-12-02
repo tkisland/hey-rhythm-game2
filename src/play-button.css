@@ -19,7 +19,7 @@
 #play-start {
   position:absolute;
   z-index:1;
-  bottom:calc(100% - var(--start-clearance-top,calc(100% - 144px)) + 8px);
+  bottom:calc(100% - var(--start-clearance-top,calc(100% - 144px)) + 12px);
   left:16px;
   right:16px;
   min-height:48px;
