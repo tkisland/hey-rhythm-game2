@@ -12,7 +12,7 @@ const config=JSON.parse(readFileSync(new URL('../charts/source/game-HAPPYGOROUND
 it('ships the updated Happy Go Round MIDI exactly at video 1.2s with all authored gestures',()=>{
   const midi=readMidi(input),converted=convertMidi(input,config),notes=playableNotes(converted.notes);
   expect(converted).toEqual(chart);expect(bundledChart(HAPPY_GO_ROUND)).toEqual(converted);
-  expect(midi.notes).toHaveLength(708);expect(midi.notes.some(n=>[61,63,74,77].includes(n.pitch))).toBe(false);
+  expect(midi.notes).toHaveLength(709);expect(midi.notes.some(n=>[61,63,74,77].includes(n.pitch))).toBe(false);
   expect(midi.notes.filter(n=>n.pitch===45&&n.tick===2640)).toHaveLength(1);
   expect(config.pitchAliases).toBeUndefined();
   expect(converted).toMatchObject({videoId:'y5Qz8PcPhYs',title:'Happy Go Round',bpm:220.00022,startTime:1.2,beatOrigin:1.2});
@@ -22,7 +22,10 @@ it('ships the updated Happy Go Round MIDI exactly at video 1.2s with all authore
   expect(notes.find(n=>n.gimmick==='slide'&&n.lane===5)?.endTime).toBe(166.745289);
   expect(converted.notes.some(n=>n.type==='tap'&&!n.gimmick&&n.lane===0&&n.time===167.018016)).toBe(true);
   expect(notes.some(n=>n.type==='tap'&&!n.gimmick&&n.lane===0&&n.time===167.018016)).toBe(true);
-  expect(converted.notes).toHaveLength(702);expect(notes).toHaveLength(677);
+  expect(notes.filter(n=>n.time>=221&&n.time<221.5).map(n=>[n.time,n.lane])).toEqual([
+    [221.1543255,3],[221.290689,3],[221.4270525,3],
+  ]);
+  expect(converted.notes).toHaveLength(703);expect(notes).toHaveLength(678);
   expect(notes.filter(n=>n.type==='hold'&&!n.gimmick)).toHaveLength(10);
   for(const [gimmick,count] of [['box',5],['dd',0],['slide',2]] as const)expect(notes.filter(n=>n.gimmick===gimmick)).toHaveLength(count);
   for(const raw of midi.notes.filter(n=>n.pitch<50)){
@@ -40,5 +43,5 @@ it('registers the normal chart and authored editor defaults without additional d
     expect(bundledChart(HAPPY_GO_ROUND,difficulty)).toBeNull();
   }
   const copy=bundledChart(HAPPY_GO_ROUND)!;copy.notes.length=0;
-  expect(bundledChart(HAPPY_GO_ROUND)!.notes).toHaveLength(702);
+  expect(bundledChart(HAPPY_GO_ROUND)!.notes).toHaveLength(703);
 });
