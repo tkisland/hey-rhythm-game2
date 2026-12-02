@@ -37,8 +37,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Check administrator roles and private save/publish with Firebase emulators
-        run: npx --yes firebase-tools@15.34.0 emulators:exec --project demo-hey-rtm --only auth,firestore "npm run test:cloud -- tests/cloud/admin.spec.ts --grep 'keeps the editor|saves drafts privately'"
+      - name: Check administrator timing, preview and publication with Firebase emulators
+        run: npx --yes firebase-tools@15.34.0 emulators:exec --project demo-hey-rtm --only auth,firestore "npm run test:cloud -- tests/cloud/admin.spec.ts"
       - name: Upload Pages site
         if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3

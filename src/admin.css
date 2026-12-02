@@ -8,3 +8,12 @@
 .admin-session-row select { max-width:270px; background:#111522; color:#fff; border:1px solid #ffffff40; padding:8px; font:inherit; }
 #cloud-status { font-size:11px; line-height:1.6; margin:8px 0 0; color:#e0ccff; }
 #admin-account-id { overflow-wrap:anywhere; user-select:all; }
+.admin-timing { max-width:720px; margin:auto; padding:0 16px 24px; }
+.admin-timing .header { gap:12px; height:auto; padding-block:16px; }
+.admin-timing h1 { font-size:clamp(20px,5vw,30px); overflow-wrap:anywhere; }
+.admin-timing #note-count { flex-shrink:0; color:var(--muted); font-size:12px; }
+.admin-timing .panel { margin-bottom:12px; }
+.admin-timing label { display:block; margin:12px 0 6px; }
+.admin-timing #alignment-origin { width:min(100%,200px); min-height:44px; }
+.admin-timing-actions { display:flex; flex-wrap:wrap; gap:6px; margin-block:8px; }
+.admin-timing-actions button,.admin-timing #try-game { min-height:44px; }

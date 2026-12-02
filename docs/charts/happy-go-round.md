@@ -21,4 +21,4 @@ node scripts/midi-to-chart.mjs charts/source/game-HAPPYGOROUND.mid charts/source
 
 mainへのマージ後はGitHub Pagesで収録譜面を試せます。本番へ反映する際は同じコミットの `rhythm-site` 一式を `api/catalog.json`・`.htaccess` とともにFTP更新してください。実動画との同期は公開後に実機で確認します。
 
-管理者画面から公開したオンライン版がある場合は、そちらが収録版より優先されます。今回は収録版への変更なので、オンライン版も変更する場合は管理者画面へ更新済みJSONを読み込み、試遊後に公開してください。
+管理者画面で調整・公開する開始位置は、対応する収録譜面の版に適用されます。収録MIDIを更新すると、新しい版の開始位置を使います。

@@ -8,7 +8,6 @@ import { findSong, isPublicDifficulty, SONGS, songStorageKey, songUrl } from './
 import type { Song } from './songs';
 import { bundledChart } from './bundled-charts';
 import { tempoLabel } from './tempo';
-import { publishedChart } from './cloud-published';
 import type { Chart } from './chart';
 import { mountTutorial } from './tutorial';
 import { playableNotes } from './note-display';
@@ -37,9 +36,7 @@ const disposeOnboarding = __ADMIN__ ? () => {} : mountOnboarding({
   tutorial() { document.getElementById('open-tutorial')!.click(); },
   timing() { menuSettings.openTiming(); },
 });
-const online = new Map<string, Chart>();
 const selected = new Map<string,Difficulty>();
-const chartKey = (song:Song,difficulty:Difficulty) => `${song.id}:${difficulty}`;
 const savedChart = (song: Song,difficulty:Difficulty) => loadChart(songStorageKey(EDITOR_KEY, song,difficulty), true, song) ?? loadChart(songStorageKey(CUSTOM_CHART_KEY, song,difficulty), true, song);
 function node<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = ''): HTMLElementTagNameMap[K] {
   const element = document.createElement(tag); element.className = className; element.textContent = text; return element;
@@ -68,7 +65,7 @@ function render(): void {
     if (!__ADMIN__) {
       for (const {id} of DIFFICULTIES) {
         if (!isPublicDifficulty(song, id)) continue;
-        const chart = online.get(chartKey(song, id)) ?? bundledChart(song, id);
+        const chart = bundledChart(song, id);
         if (chart) publicCharts.set(id, chart);
       }
     }
@@ -130,7 +127,7 @@ function render(): void {
   });
   if(focused)document.getElementById(focused)?.focus({preventScroll:true});
 }
-function mountSongSpotlight(): () => void {
+function mountSongSpotlight(): void {
   const section = document.getElementById('song-spotlight')!;
   const random = document.querySelector<HTMLButtonElement>('#random-song')!;
   const daily = document.querySelector<HTMLAnchorElement>('#daily-song')!;
@@ -139,7 +136,7 @@ function mountSongSpotlight(): () => void {
   let previous: string | null = null, dailyId: string | undefined, midnightTimer = 0;
   try { previous = sessionStorage.getItem(storageKey); } catch { /* The menu works with storage disabled. */ }
   const available = () => SONGS.filter(song => isPublicDifficulty(song, DEFAULT_DIFFICULTY)
-    && (online.has(chartKey(song, DEFAULT_DIFFICULTY)) || bundledChart(song, DEFAULT_DIFFICULTY)));
+    && bundledChart(song, DEFAULT_DIFFICULTY));
   const refresh = () => {
     const songs = available(), now = Date.now(), today = dailySong(songs, now);
     random.hidden = !songs.length;
@@ -166,9 +163,8 @@ function mountSongSpotlight(): () => void {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); }, { signal: listeners.signal });
   listeners.signal.addEventListener('abort', () => clearTimeout(midnightTimer), { once: true });
   refresh();
-  return refresh;
 }
-const refreshSpotlight = __ADMIN__ ? null : mountSongSpotlight();
+if (!__ADMIN__) mountSongSpotlight();
 
 const params = new URLSearchParams(location.search), legacy = params.get('chart');
 if (params.has('missing-song')) showNotice('指定された曲が見つかりませんでした。楽曲一覧から選び直してください。');
@@ -197,9 +193,4 @@ sortSelect.addEventListener('change', () => {
 search.addEventListener('input', render, { signal: listeners.signal });
 window.addEventListener('pageshow', render, { signal: listeners.signal });
 render();
-if (!__ADMIN__) void Promise.all(SONGS.flatMap(song => DIFFICULTIES.map(async difficulty => {
-  if(!isPublicDifficulty(song,difficulty.id))return;
-  try { const published = await publishedChart(song,difficulty.id); if (published) online.set(chartKey(song,difficulty.id), published.chart); }
-  catch { /* The game reports a failed chart request without playing stale data. */ }
-}))).then(() => { if (!listeners.signal.aborted) { render(); refreshSpotlight?.(); } });
 if (import.meta.hot) import.meta.hot.dispose(() => { listeners.abort(); disposeOnboarding(); disposeTutorial(); menuSettings.destroy(); });

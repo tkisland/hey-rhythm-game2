@@ -1,0 +1,27 @@
+<div id="app" class="admin-timing">
+  <header class="header">
+    <h1 id="timing-song-title"></h1>
+    <span id="note-count"></span>
+  </header>
+  <main>
+    <section class="panel" aria-labelledby="chart-alignment-title">
+      <h2 id="chart-alignment-title">譜面全体の開始位置を調整</h2>
+      <label for="alignment-origin">動画上の譜面開始位置（秒）</label>
+      <input id="alignment-origin" type="number" min="0" max="7200" step="0.001" />
+      <div class="admin-timing-actions">
+        <button id="alignment-minus-100" type="button" class="text-button" data-adjust="-100">−100ms</button>
+        <button id="alignment-minus-10" type="button" class="text-button" data-adjust="-10">−10ms</button>
+        <button id="alignment-plus-10" type="button" class="text-button" data-adjust="10">＋10ms</button>
+        <button id="alignment-plus-100" type="button" class="text-button" data-adjust="100">＋100ms</button>
+        <button id="alignment-reset" type="button" class="text-button">MIDIの開始位置に戻す</button>
+      </div>
+      <p id="timing-position-info" class="field-help"></p>
+      <p class="field-help">＋でノーツ全体を遅らせ、−で早めます。公開した開始位置は、この収録譜面の版に適用されます。</p>
+    </section>
+    <section class="panel" aria-labelledby="chart-preview-title">
+      <h2 id="chart-preview-title">譜面の再生確認</h2>
+      <p class="field-help">現在の開始位置を下書きに保存し、公式MVとノーツの自動再生を確認できます。</p>
+      <button id="try-game" class="restart-button" type="button">保存して再生確認</button>
+    </section>
+  </main>
+</div>

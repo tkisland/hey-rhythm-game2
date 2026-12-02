@@ -105,24 +105,39 @@ try {
     const response=await fetch(`${base}?action=start`,{method,headers:{'content-type':type,origin},...(body===undefined?{}:{body})});
     assert.equal(response.status,status);assert.equal((await response.json()).ok,false);checks++;
   }
-  const fields={schemaVersion:{integerValue:'1'},songId:{stringValue:'ranking-test'},videoId:{stringValue:chart.videoId},revision:{integerValue:'1'},noteCount:{integerValue:String(chart.notes.length)},json:{stringValue:fixture}};
-  const encoded=Buffer.from(JSON.stringify(fields)).toString('base64');
-  const phpChecks=`<?php require '/app/rhythm/api/core.php'; $f=json_decode(base64_decode('${encoded}'),true); $h=hash('sha256',$f['json']['stringValue']);
-    if(rh_publication($f,'ranking-test','abcdefghijk','normal',$h)===null)throw new Exception('normal rejected');
-    if(rh_publication($f,'ranking-test','abcdefghijk','easy',$h)!==null)throw new Exception('cross level accepted');
-    $f['schemaVersion']['integerValue']='2';$f['difficulty']['stringValue']='easy';
-    if(rh_publication($f,'ranking-test','abcdefghijk','easy',$h)===null)throw new Exception('easy rejected');
-    if(rh_publication($f,'ranking-test','abcdefghijk','hard',$h)!==null)throw new Exception('wrong level accepted');
-    if(rh_publication($f,'other-song','abcdefghijk','easy',$h)!==null)throw new Exception('wrong song accepted');
-    $f['noteCount']['integerValue']='1';if(rh_publication($f,'ranking-test','abcdefghijk','easy',$h)!==null)throw new Exception('wrong count accepted');
+  const phpChecks=`<?php require '/app/rhythm/api/core.php';
     file_put_contents('/app/private-test.php','<?php return '.var_export(['db_host'=>'db','db_name'=>'rhythm','db_user'=>'rhythm','db_password'=>'local_test'],true).';');$_SERVER['DOCUMENT_ROOT']='/app';putenv('RHYTHM_CONFIG_PATH=/app/private-test.php');
-    if(rh_config()!==null)throw new Exception('public config accepted');unlink('/app/private-test.php');echo 'PHP publication/config checks passed.';`;
+    if(rh_config()!==null)throw new Exception('public config accepted');unlink('/app/private-test.php');echo 'PHP private configuration checks passed.';`;
   console.log(docker(['exec','-i',php,'php'],{input:phpChecks}));
   const server=await createServer({configFile:false,server:{middlewareMode:true},optimizeDeps:{noDiscovery:true,entries:[]}});
   let perfect,miss;
   const levelPlays=[];
   try {
     const {GameEngine}=await server.ssrLoadModule('/src/engine.ts');
+    const {applyChartTiming,chartOrigin,chartTimingSource,timedChartRankingKey,timingNanoseconds}=await server.ssrLoadModule('/src/chart-timing.ts');
+    const {timingData}=await server.ssrLoadModule('/src/cloud-timing.ts');
+    const versions=[...Object.entries(catalog.songs).map(([song,data])=>[song,'normal',JSON.parse(data.charts.normal)]),['ranking-test','easy',chart]];
+    const timingCases=await Promise.all(versions.map(async([song,difficulty,chart])=>{
+      const source=await chartTimingSource(song,chart), originNs=timingNanoseconds(chartOrigin(chart)+.123);
+      const data={...timingData(source,difficulty,originNs),revision:1};
+      const fields=Object.fromEntries(Object.entries(data).map(([key,value])=>[key,typeof value==='number'?{integerValue:String(value)}:{stringValue:value}]));
+      const shifted=applyChartTiming(chart,originNs);
+      return {song,difficulty,fields,base:source.json,hash:hash(timedChartRankingKey(source,originNs)),shifted};
+    }));
+    const encodedTiming=Buffer.from(JSON.stringify(timingCases)).toString('base64');
+    console.log(docker(['exec','-i',php,'php'],{input:`<?php require '/app/rhythm/api/core.php';
+      foreach(json_decode(base64_decode('${encodedTiming}'),true) as $case){
+        ['song'=>$song,'difficulty'=>$difficulty,'fields'=>$fields,'base'=>$base,'hash'=>$hash,'shifted'=>$expected]=$case;
+        $video=$expected['videoId'];
+        $result=rh_publication($fields,$song,$video,$difficulty,$hash,$base);
+        if($result===null || json_decode($result,true)!=$expected)throw new Exception('Chart timing parity mismatch: '.$song);
+        $wrongLevel=$difficulty==='normal'?'easy':'normal';
+        if(rh_publication($fields,$song,$video,$wrongLevel,$hash,$base)!==null)throw new Exception('Cross-level timing accepted');
+        if(rh_publication($fields,$song,$video,$difficulty,$hash,$base.' ')!==null)throw new Exception('Stale MIDI timing accepted');
+        $fields['songId']['stringValue']=$song;
+        $fields['json']['stringValue']=$base;
+        if(rh_publication($fields,$song,$video,$difficulty,$hash,$base)!==null)throw new Exception('Legacy online chart accepted');
+      }echo 'TypeScript/PHP timing parity and stale MIDI rejection passed.';`}));
     const {resultMessage}=await server.ssrLoadModule('/src/result-message.ts');
     const messageThresholds=[500_000,...Array.from({length:12},(_,index)=>700_000+50_000*index)];
     const messageScores=[0,...messageThresholds.flatMap(score=>[score-1,score])];

@@ -8,7 +8,6 @@ import { BOX_WINDOWS, BOX_SWEEP_SECONDS, GameEngine, playLane } from '../src/eng
 import { chordGroups, playableNotes } from '../src/note-display';
 import { VIDEO_ID } from '../src/chart';
 import type { Chart, ChartNote } from '../src/chart';
-import { chartJson, parseCloudChart } from '../src/cloud-schema';
 import { DEFAULT_SONG } from '../src/songs';
 
 const chart = (notes: ChartNote[]): Chart => ({videoId:VIDEO_ID, title:'推しノーツ', bpm:120, startTime:1, beatOrigin:0, notes});
@@ -258,9 +257,8 @@ describe('MIDI, persistence and editor', () => {
   });
   it('validates every tutorial chart and retains all new data through public canonicalization', () => {
     for(let step=0;step<6;step++) {
-      const data=tutorialChart(step), json=chartJson(data,DEFAULT_SONG,true);
-      const stored=parseCloudChart({schemaVersion:1,songId:DEFAULT_SONG.id,videoId:VIDEO_ID,json,revision:1,noteCount:data.notes.length},DEFAULT_SONG,true);
-      expect(stored.chart.notes).toEqual(data.notes);
+      const data=tutorialChart(step);
+      expect(parseChart(JSON.stringify(data),true,DEFAULT_SONG).notes).toEqual(data.notes);
     }
   });
 });
