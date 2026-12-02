@@ -9,7 +9,7 @@ import chart from '../src/charts/playful001.json';
 
 const input=readFileSync(new URL('../charts/source/game-PLAYFUL.mid',import.meta.url));
 const config=JSON.parse(readFileSync(new URL('../charts/source/game-PLAYFUL.config.json',import.meta.url),'utf8'));
-it('ships the corrected PLAYFUL MIDI exactly at video 1.18s, with its authored tempo and gestures',()=>{
+it('ships the updated PLAYFUL MIDI at video 1.18s, with its authored tempo and gestures',()=>{
   const midi=readMidi(input),converted=convertMidi(input,config),notes=playableNotes(converted.notes);
   expect(converted).toEqual(chart);expect(bundledChart(PLAYFUL_ROMANTIC)).toEqual(converted);
   expect(midi.notes).toHaveLength(568);expect(midi.notes.some(n=>n.pitch===37)).toBe(false);
@@ -17,6 +17,8 @@ it('ships the corrected PLAYFUL MIDI exactly at video 1.18s, with its authored t
   expect(converted.notes).toHaveLength(559);expect(notes).toHaveLength(539);
   expect(notes.filter(n=>n.type==='hold'&&!n.gimmick)).toHaveLength(23);
   for(const [gimmick,count] of [['box',4],['dd',3],['slide',3]] as const)expect(notes.filter(n=>n.gimmick===gimmick)).toHaveLength(count);
+  expect(converted.tempoChanges?.map(change=>change.time)).toEqual([10.975904,19.59128]);
+  expect(notes.at(-1)?.time).toBe(208.162432);
   expect(converted.tempoChanges).toEqual(PLAYFUL_ROMANTIC.tempoChanges);
   for(const raw of midi.notes.filter(n=>n.pitch<50)){
     const time=Number((midi.secondsAt(raw.tick)+1.18).toFixed(9));
