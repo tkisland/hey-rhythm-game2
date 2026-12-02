@@ -58,17 +58,17 @@ test('selects PLAYFUL ROMANTIC with the supplied video and 539-note normal chart
   await expect(page.locator('#chart-info')).toContainText('539 NOTES');
 });
 
-test('selects Happy Go Round with the supplied video and 677-note normal chart',async({page})=>{
+test('selects Happy Go Round with the supplied video and 678-note normal chart',async({page})=>{
   await page.goto('/');await expect(page.locator('#song-count')).toHaveText(`${SONGS.length}曲 / 全${SONGS.length}曲`);
   await searchSongs(page,'Happy Go Round');const card=page.locator('[data-song="happy-go-round"]');
   await expect(page.locator('.song-card')).toHaveCount(1);
-  await expect(card.locator('.song-meta')).toHaveText('220 BPM · 677 NOTES');
+  await expect(card.locator('.song-meta')).toHaveText('220 BPM · 678 NOTES');
   await expect(card.locator('.song-demo')).toHaveAttribute('href','./game.html?song=happy-go-round&mode=demo');
   await card.locator('.song-play').click();await expect(page.locator('#restart')).toBeEnabled();
   await expect(page).toHaveURL(/game.html\?song=happy-go-round$/);
   await expect(page.locator('#song-title')).toHaveText('Happy Go Round');
   expect(await page.evaluate(()=>(window as any).testVideo.options.videoId)).toBe('y5Qz8PcPhYs');
-  await expect(page.locator('#song-difficulty')).toHaveText('ふつう');await expect(page.locator('#chart-info')).toContainText('677 NOTES');
+  await expect(page.locator('#song-difficulty')).toHaveText('ふつう');await expect(page.locator('#chart-info')).toContainText('678 NOTES');
 });
 
 test('selects POJI POJI GO with the supplied video and 782-note normal chart',async({page})=>{
