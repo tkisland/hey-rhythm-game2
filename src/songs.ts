@@ -45,7 +45,7 @@ export const PLAYFUL_ROMANTIC: Song = {
   videoId: '94DtjMOtbP4', bpm: 98.000143734, startTime: 1.18, chartId: 'playful001', publicDifficulties: ['normal'],
   tempoChanges: [
     {time:10.975904,bpm:195.000195},
-    {time:20.822048,bpm:196.000287467},
+    {time:19.59128,bpm:196.000287467},
   ],
 };
 export const HAPPY_GO_ROUND: Song = {
