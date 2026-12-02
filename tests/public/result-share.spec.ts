@@ -38,6 +38,7 @@ test('sharing is user-activated and opens the finalized public result without ch
   await page.clock.runFor(1400);await expect(share).not.toBeVisible();
   await page.clock.runFor(300);await expect(share).toBeVisible();
   const link=new URL((await share.getAttribute('href'))!);
+  expect(link.searchParams.get('text')!.split('\n')[1]).toBe(await page.locator('#result-message').innerText());
   expect(link.searchParams.get('text')).toContain('SUPER MOMMY GIRLS / ふつう\nSCORE：1,968\nMAX COMBO：1');
   expect(link.searchParams.get('text')).not.toContain('シークでスキップ');
   await expect.poll(()=>page.locator('#result-share').getAttribute('href')).toContain('id%3D');

@@ -124,7 +124,9 @@ try {
   try {
     const {GameEngine}=await server.ssrLoadModule('/src/engine.ts');
     const {resultMessage}=await server.ssrLoadModule('/src/result-message.ts');
-    const messages=Object.fromEntries([0,499999,500000,699999,700000,849999,850000,949999,950000,999999,1000000].map(value=>[value,resultMessage(value)]));
+    const messageThresholds=[500_000,...Array.from({length:12},(_,index)=>700_000+50_000*index)];
+    const messageScores=[0,...messageThresholds.flatMap(score=>[score-1,score])];
+    const messages=Object.fromEntries(messageScores.map(score=>[score,resultMessage(score)]));
     const encodedMessages=Buffer.from(JSON.stringify(messages)).toString('base64');
     console.log(docker(['exec','-i',php,'php'],{input:`<?php require '/app/rhythm/share-common.php';foreach(json_decode(base64_decode('${encodedMessages}'),true) as $score=>$message)if(rs_message($score)!==$message)throw new Exception('Message mismatch');echo 'Result message parity passed.';`}));
     const play=fail=>{
@@ -235,6 +237,12 @@ try {
     assert.equal(saved.entry.score,level.result.score);assert.equal(saved.rank,1);
     const entries=(await api('leaderboard',target)).entries;
     assert.equal(entries.length,1);assert.equal(entries[0].score,level.result.score);
+    if (level.songId==='super-mommy-girls' && level.difficulty==='normal') {
+      const {id}=await api('share',{token,...level.result});
+      const response=await fetch(`http://127.0.0.1:4194/rhythm/share.php?id=${id}`);
+      assert.equal(response.status,200);
+      assert.match(await response.text(),/<h1>伝説のLIVE！<\/h1>/);
+    }
   }
   console.log(`Bundled difficulty registration: ${levelPlays.length} complete charts matched PHP scores in separate boards.`);
   sql('TRUNCATE TABLE rhythm_rate_limits;');

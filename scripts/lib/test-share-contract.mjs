@@ -26,13 +26,18 @@ export async function testSharedResults({api,docker,sql,start,perfect,miss,board
   assert.equal((await api('share',{token,...perfect})).id,shared.id);
   const page=await fetch(`${base}share.php?id=${shared.id}&score=2147483647&combo=5000`);assert.equal(page.status,200);
   const html=await page.text();assert.ok(html.includes('1,003,300'));assert.ok(!html.includes('2,147,483,647'));assert.ok(!html.includes(token));
-  const imageUrl=`${base}share-image.php?id=${shared.id}&art=4`;
+  assert.match(html,/<h1>100万点達成のLIVE！<\/h1>/);
+  assert.ok(html.includes('art=5'));
+  const imageUrl=`${base}share-image.php?id=${shared.id}&art=5`;
   const generated=budget().used;
   const image=await fetch(imageUrl),png=Buffer.from(await image.arrayBuffer());assert.equal(image.status,200);assert.ok(image.headers.get('cache-control').includes('must-revalidate'));
   assert.equal(png.subarray(0,8).toString('hex'),'89504e470d0a1a0a');assert.equal(png.readUInt32BE(16),1200);assert.equal(png.readUInt32BE(20),630);
   writeFileSync('/tmp/rhythm-verified-share-preview.png',png);
   const head=await fetch(imageUrl,{method:'HEAD'});assert.equal(head.status,200);assert.equal(Number(head.headers.get('content-length')),png.length);assert.equal((await head.arrayBuffer()).byteLength,0);
   const cached=await fetch(imageUrl,{headers:{'If-None-Match':image.headers.get('etag')}});assert.equal(cached.status,304);assert.equal((await cached.arrayBuffer()).byteLength,0);
+  const previousArt=await fetch(imageUrl.replace('art=5','art=4'));
+  assert.equal(previousArt.status,200);assert.equal(previousArt.headers.get('etag'),image.headers.get('etag'));
+  assert.deepEqual(Buffer.from(await previousArt.arrayBuffer()),png);
   assert.equal(budget().used,generated,'cached/HEAD/304 requests do not re-render');
   for(const path of ['share.php','share-image.php']){
     assert.equal((await fetch(`${base}${path}?id=${'f'.repeat(32)}`)).status,404);

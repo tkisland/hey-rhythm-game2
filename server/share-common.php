@@ -2,24 +2,35 @@
 declare(strict_types=1);
 require_once __DIR__.'/api/core.php';
 const RS_SITE='https://hey.jpn.org/rhythm/';
-const RS_ART=4;
-function rs_message(int $base): string {
+const RS_ART=5;
+// Keep these tiers in sync with src/result-message.ts.
+function rs_message(int $score): string {
     return match(true) {
-        $base>=1000000=>'伝説のLIVE！', $base>=950000=>'最高なLIVE！',
-        $base>=850000=>'大盛り上がりのLIVE！', $base>=700000=>'いい感じのLIVE！',
-        $base>=500000=>'レスが届いたLIVE！', default=>'また一緒にLIVEしよう！',
+        $score>=1_200_000 => (intdiv($score, 50_000) * 5).'万点突破のLIVE！',
+        $score>=1_150_000 => '伝説のLIVE！',
+        $score>=1_100_000 => '圧巻のLIVE！',
+        $score>=1_050_000 => '会場総立ちのLIVE！',
+        $score>=1_000_000 => '100万点達成のLIVE！',
+        $score>=950_000 => '最高なLIVE！',
+        $score>=900_000 => '熱狂のLIVE！',
+        $score>=850_000 => '大盛り上がりのLIVE！',
+        $score>=800_000 => '歓声が響くLIVE！',
+        $score>=750_000 => 'ノリノリのLIVE！',
+        $score>=700_000 => 'いい感じのLIVE！',
+        $score>=500_000 => 'レスが届いたLIVE！',
+        default => 'また一緒にLIVEしよう！',
     };
 }
 function rs_result(array $query,?PDO $db=null): array {
     if(array_key_exists('id',$query)){
         $id=$query['id'];$art=$query['art'] ?? (string)RS_ART;
-        if(!is_string($id)||!preg_match('/^[a-f0-9]{32}$/D',$id)||$art!==(string)RS_ART)rh_error(400,'invalid_share','共有リンクを確認してください。');
+        if(!is_string($id)||!preg_match('/^[a-f0-9]{32}$/D',$id)||!in_array($art, ['4', (string)RS_ART], true))rh_error(400,'invalid_share','共有リンクを確認してください。');
         if(!$db){$config=rh_config();if(!$config)rh_error(503,'share_unavailable','共有結果を取得できません。');$db=rh_db($config);}
-        $q=$db->prepare('SELECT id,token_hash,song_id,difficulty,title,rules_version,score,base_score,max_combo FROM rhythm_shared_results WHERE id=?');$q->execute([$id]);$row=$q->fetch();
+        $q=$db->prepare('SELECT id,token_hash,song_id,difficulty,title,rules_version,score,max_combo FROM rhythm_shared_results WHERE id=?');$q->execute([$id]);$row=$q->fetch();
         if($row && rh_is_hidden($db,$row['token_hash']))rh_error(404,'share_not_found','共有結果が見つかりません。');
         if(!$row)rh_error(404,'share_not_found','共有結果が見つかりません。');
-        $result=['id'=>$id,'art'=>RS_ART,'legacy'=>false,'song'=>$row['song_id'],'difficulty'=>$row['difficulty'],'title'=>$row['title'],'v'=>(int)$row['rules_version'],'score'=>(int)$row['score'],'base'=>(int)$row['base_score'],'combo'=>(int)$row['max_combo'],'skipped'=>0];
-        return $result+['level'=>['easy'=>'かんたん','normal'=>'ふつう','hard'=>'むずかしい'][$result['difficulty']],'message'=>rs_message($result['base'])];
+        $result=['id'=>$id,'art'=>RS_ART,'legacy'=>false,'song'=>$row['song_id'],'difficulty'=>$row['difficulty'],'title'=>$row['title'],'v'=>(int)$row['rules_version'],'score'=>(int)$row['score'],'combo'=>(int)$row['max_combo'],'skipped'=>0];
+        return $result+['level'=>['easy'=>'かんたん','normal'=>'ふつう','hard'=>'むずかしい'][$result['difficulty']],'message'=>rs_message($result['score'])];
     }
     // Old numeric URLs remain navigable but never produce a claimed result image.
     $catalog=rh_catalog();$song=$query['song'] ?? '';$difficulty=$query['difficulty'] ?? '';

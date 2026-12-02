@@ -22,7 +22,7 @@ test('a completed play shares a stored anonymous result with static metadata and
   expect(await page.locator('body').innerText()).not.toMatch(/テスト版|試作|プロトタイプ/);
   await expect(page.locator('body')).toContainText('TOTAL 1,968 · MAX COMBO 1');
   const imageUrl=new URL((await page.locator('meta[property="og:image"]').getAttribute('content'))!);
-  expect(imageUrl.searchParams.get('art')).toBe('4');expect(imageUrl.searchParams.get('id')).toBe(id);
+  expect(imageUrl.searchParams.get('art')).toBe('5');expect(imageUrl.searchParams.get('id')).toBe(id);
   expect(await page.locator('img').evaluate((img:HTMLImageElement)=>({loaded:img.complete,width:img.naturalWidth,height:img.naturalHeight}))).toEqual({loaded:true,width:1200,height:630});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   if(test.info().project.name==='mobile-touch')await page.screenshot({path:test.info().outputPath('verified-share.png')});
