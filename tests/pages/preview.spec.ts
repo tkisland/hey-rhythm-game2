@@ -1,6 +1,10 @@
 import {test,expect} from '@playwright/test';
+import {readFileSync} from 'node:fs';
 import {api} from '../browser/mock-video';
-import {SONGS} from '../../src/songs';
+import {DEFAULT_SONG, SONGS} from '../../src/songs';
+import {parseChart} from '../../src/chart-data';
+import {chartOrigin,chartTimingSource,timingNanoseconds} from '../../src/chart-timing';
+import {timingData} from '../../src/cloud-timing';
 import {loadEnv} from 'vite';
 import {parseCloudConfig} from '../../src/cloud-schema';
 const configured=Boolean(parseCloudConfig(loadEnv('pages',process.cwd(),'').VITE_FIREBASE_CONFIG));
@@ -63,9 +67,9 @@ test('opens and completes the sample play from the song card',async({page})=>{
 
 test('exposes configured Google login without loading the editor before authorization',async({page})=>{
   const editorRequests:string[]=[];
-  page.on('request',r=>{if(r.url().includes('editor-controller'))editorRequests.push(r.url());});
+  page.on('request',r=>{if(r.url().includes('admin-timing-template'))editorRequests.push(r.url());});
   await page.goto('./admin.html');await page.clock.runFor(100);
-  await expect(page.locator('#pages-admin-warning')).toContainText('本番のオンライン譜面にも反映');
+  await expect(page.locator('#pages-admin-warning')).toContainText('公開した開始位置は本番にも反映');
   await expect(page.locator('a[href="https://hey.jpn.org/rhythm/moderation.html"]')).toHaveText('本番のランキング管理');
   if(configured){
     await expect(page.locator('#google-login')).toBeEnabled();
@@ -78,11 +82,19 @@ test('exposes configured Google login without loading the editor before authoriz
   expect(editorRequests).toEqual([]);
 });
 
-test('reads a published online chart on Pages when Firebase is configured',async({page})=>{
+test('plays the MIDI chart at its published timing and ignores legacy full-chart data on Pages',async({page})=>{
   test.skip(!configured,'No Firebase Web configuration in this build.');
-  const chart={videoId:'pJDfWpZ7CI4',title:'Pages published test',bpm:120,startTime:12,notes:[{id:1,lane:0,type:'tap',time:12}]};
-  const fields={schemaVersion:{integerValue:'1'},songId:{stringValue:'super-mommy-girls'},videoId:{stringValue:chart.videoId},revision:{integerValue:'1'},noteCount:{integerValue:'1'},json:{stringValue:JSON.stringify(chart)}};
-  await page.route('https://firestore.googleapis.com/**/publishedCharts/super-mommy-girls?*',r=>r.fulfill({json:{fields}}));
-  await page.goto('./game.html');await expect.poll(()=>page.evaluate(()=>Boolean((window as any).testVideo))).toBe(true);await page.clock.runFor(100);
-  await expect(page.locator('#chart-info')).toHaveText('120 BPM · 1 NOTES');
+  const chart=parseChart(readFileSync(new URL('../../src/charts/smg005.json',import.meta.url),'utf8'),true,DEFAULT_SONG);
+  const source=await chartTimingSource(DEFAULT_SONG.id,chart);
+  const timing={...timingData(source,'normal',timingNanoseconds(chartOrigin(chart)+.5)),revision:1};
+  const fields=Object.fromEntries(Object.entries(timing).map(([key,value])=>[key,typeof value==='number'?{integerValue:String(value)}:{stringValue:value}]));
+  let legacyReads=0;
+  await page.route('https://firestore.googleapis.com/**/publishedCharts/super-mommy-girls?*',r=>{legacyReads++;return r.fulfill({json:{fields:{}}});});
+  await page.route(`https://firestore.googleapis.com/**/publishedCharts/${source.documentId}?*`,r=>r.fulfill({json:{fields}}));
+  await page.goto('./game.html?mode=demo');await expect.poll(()=>page.evaluate(()=>Boolean((window as any).testVideo))).toBe(true);await page.clock.runFor(100);
+  await expect(page.locator('#chart-info')).toContainText('508 NOTES');
+  await page.locator('#play-start').click();await page.clock.runFor(8000);
+  await expect(page.locator('#score')).toHaveText('0');
+  await page.clock.runFor(200);await expect(page.locator('#score')).toHaveText('1,968');
+  expect(legacyReads).toBe(0);
 });

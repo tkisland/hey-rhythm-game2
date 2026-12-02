@@ -2,7 +2,8 @@ import {expect,it} from 'vitest';
 import {findDifficulty,cloudChartPath} from '../src/difficulties';
 import {DEFAULT_SONG,songStorageKey,songUrl} from '../src/songs';
 import {bundledChart} from '../src/bundled-charts';
-import {parseCloudChart,chartJson} from '../src/cloud-schema';
+import {chartOrigin,chartTimingSource,timingNanoseconds} from '../src/chart-timing';
+import {timingData,parseCloudTiming} from '../src/cloud-timing';
 
 it('keeps old URLs, storage and publications as normal and isolates additional levels',()=>{
   expect(findDifficulty(null)).toBe('normal');expect(findDifficulty('normal')).toBe('normal');expect(findDifficulty('unknown')).toBeUndefined();
@@ -15,11 +16,12 @@ it('keeps old URLs, storage and publications as normal and isolates additional l
   expect(bundledChart(DEFAULT_SONG,'easy')!.notes.length).toBeGreaterThan(0);expect(bundledChart(DEFAULT_SONG,'hard')!.notes.length).toBeGreaterThan(0);
   expect(bundledChart({...DEFAULT_SONG,charts:undefined},'easy')).toBeNull();
 });
-it('does not serve another difficulty or a legacy normal chart as easy/hard',()=>{
-  const chart=bundledChart(DEFAULT_SONG)!,json=chartJson(chart,DEFAULT_SONG),record={songId:DEFAULT_SONG.id,videoId:DEFAULT_SONG.videoId,revision:1,json,noteCount:chart.notes.length};
-  expect(parseCloudChart({...record,schemaVersion:1},DEFAULT_SONG,true).chart.notes).toHaveLength(chart.notes.length);
-  expect(parseCloudChart({...record,schemaVersion:2,difficulty:'easy'},DEFAULT_SONG,true,'easy').revision).toBe(1);
-  expect(()=>parseCloudChart({...record,schemaVersion:1},DEFAULT_SONG,true,'easy')).toThrow();
-  expect(()=>parseCloudChart({...record,schemaVersion:2,difficulty:'easy'},DEFAULT_SONG,true,'hard')).toThrow();
-  expect(()=>parseCloudChart({...record,schemaVersion:2,difficulty:'easy'},DEFAULT_SONG,true,'normal')).toThrow();
+it('scopes saved timing to its bundled chart and difficulty',async()=>{
+  const normal=await chartTimingSource(DEFAULT_SONG.id,bundledChart(DEFAULT_SONG)!);
+  const easy=await chartTimingSource(DEFAULT_SONG.id,bundledChart(DEFAULT_SONG,'easy')!);
+  const draft={...timingData(easy,'easy',timingNanoseconds(chartOrigin(easy.chart))),revision:1};
+  expect(parseCloudTiming(draft,easy,'easy').chart).toEqual(easy.chart);
+  expect(()=>parseCloudTiming(draft,normal,'normal')).toThrow();
+  expect(()=>parseCloudTiming(draft,easy,'hard')).toThrow();
+  expect(normal.documentId).not.toBe(easy.documentId);
 });

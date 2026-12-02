@@ -14,7 +14,7 @@
 
 Firebase Authenticationの「設定 → 承認済みドメイン」に **`hey.jpn.org`** を追加します。`https://`・`/rhythm/`は付けません。既存の`tkisland.github.io`は移行確認が済むまで残せます。
 
-Firebaseプロジェクト、`admins`、下書き、公開済み譜面はそのまま使います。MySQLへ移す必要はありません。[管理者設定](google-admin-setup.md)のGitHub変数 **`FIREBASE_WEB_CONFIG`** も継続使用します。値が設定されていないビルドでは収録譜面で遊べますが、管理者ログインは「準備中」になります。既存の設定が登録されているか、GitHubのSettings → Secrets and variables → Actions → Variablesで確認してください。
+既存のFirebaseプロジェクトと `admins` を使います。管理画面で保存した開始位置は、対応する収録譜面の版ごとにFirestoreに保存されます。[管理者設定](google-admin-setup.md)のGitHub変数 **`FIREBASE_WEB_CONFIG`** も継続使用します。値が設定されていないビルドでは収録譜面で遊べますが、管理者ログインは「準備中」になります。既存の設定が登録されているか、GitHubのSettings → Secrets and variables → Actions → Variablesで確認してください。
 
 ## 3. アップロード用ZIPを取得する
 
@@ -52,7 +52,7 @@ PRの実行でも確認用ZIPを作成しますが、通常の本番更新には
 
 1. https://hey.jpn.org/rhythm/ を開き、選曲画面の画像・フォント・両方の曲を確認します。
 2. iPhone・Android・PCでゲームスタート、動画、ノーツ音、設定、リザルトからの「もういちど遊ぶ」を確認します。
-3. 管理者ログイン、既存の下書きの読み込み、管理者プレビューを確認します。確認のために本番譜面を上書きする必要はありません。
+3. 管理者ログイン、収録譜面の開始位置、管理者プレビューを確認します。
 4. https://hey.jpn.org/rhythm/ogp-v2.png が直接開けることを確認します。Xなどの共有カードはサービス側のキャッシュに左右されます。
 5. 親ディレクトリの`.htaccess`や独自のセキュリティヘッダーがある場合、JS・CSSやYouTube通信を妨げていないか確認します。YouTubeのためにRefererを遮断しないでください（`strict-origin-when-cross-origin`を使用）。
 

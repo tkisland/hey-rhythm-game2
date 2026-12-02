@@ -32,8 +32,10 @@ import type {Difficulty} from './difficulties';
 import {resultShareUrl} from './result-share';
 import {RankingError} from './ranking-api';
 import {mountResultRanking} from './ranking-result';
-import { publishedChart } from './cloud-published';
-import type { CloudChart } from './cloud-schema';
+import { publishedTiming } from './cloud-published';
+import { cloudConfig } from './cloud-config';
+import { chartTimingSource, timedChartRankingKey } from './chart-timing';
+import type { SavedTiming } from './cloud-timing';
 import { bundledChart } from './bundled-charts';
 import { bpmAt, tempoLabel } from './tempo';
 
@@ -55,24 +57,28 @@ else void startGame(song,difficulty).catch(() => {
 });
 async function startGame(song: Song, difficulty:Difficulty): Promise<void> {
 element<HTMLAnchorElement>('player-video-link').href = songVideoUrl(song);
-let online: CloudChart | null = null, previewUid: string | null = null;
+const bundled = bundledChart(song,difficulty);
+let adjusted: SavedTiming | null = null, previewUid: string | null = null;
+let rankingKey = bundled ? JSON.stringify(bundled) : '';
 if (!__ADMIN__) {
   element('player-status').textContent = '譜面を読み込んでいます…';
   if (new URLSearchParams(location.search).get('preview') === '1') {
     try {
+      if (!bundled) throw new Error('No bundled chart');
       const { requireCloudAdmin } = await import('./cloud-auth');
       const user = await requireCloudAdmin(), { readDraft } = await import('./cloud-store');
-      online = await readDraft(song, user, difficulty);
-      if (!online || !online.chart.notes.length) throw new Error('No preview notes');
+      adjusted = await readDraft(await chartTimingSource(song.id, bundled), user, difficulty);
       previewUid = user.uid;
     } catch { location.replace(`./admin.html?song=${encodeURIComponent(song.id)}&difficulty=${difficulty}`); return; }
   } else {
-    if(!isPublicDifficulty(song,difficulty)){location.replace('./?unavailable-song=1');return;}
-    online = await publishedChart(song,difficulty);
+    if (!bundled || !isPublicDifficulty(song,difficulty)) {location.replace('./?unavailable-song=1');return;}
+    if (cloudConfig && globalThis.crypto?.subtle) {
+      const midi = await chartTimingSource(song.id, bundled);
+      adjusted = await publishedTiming(midi, difficulty);
+      if (adjusted) rankingKey = timedChartRankingKey(midi, adjusted.originNs);
+    }
   }
 }
-const bundled = bundledChart(song,difficulty);
-if (!__ADMIN__ && !online && !bundled) { location.replace('./?unavailable-song=1'); return; }
 document.title = `HEY! RHYTHM! — ${song.title}`;
 element('song-title').textContent = song.title;
 element('stage-song-title').textContent = `${song.title} · ${difficultyLabel(difficulty)}`;
@@ -86,7 +92,7 @@ const customChart = __ADMIN__ ? loadChart(songStorageKey(CUSTOM_CHART_KEY, song,
 const requested = new URLSearchParams(location.search).get('chart');
 type Source = 'bundled' | 'custom' | 'test';
 let source: Source = __ADMIN__ ? requested === 'test' ? 'test' : requested === 'custom' ? customChart ? 'custom' : 'test' : bundled ? 'bundled' : 'test' : 'bundled';
-const activeChart = () => !__ADMIN__ ? online?.chart ?? bundled! : source === 'custom' && customChart ? customChart : source === 'bundled' && bundled ? bundled : generateChart(settings.bpm, settings.startTime, song);
+const activeChart = () => !__ADMIN__ ? adjusted?.chart ?? bundled! : source === 'custom' && customChart ? customChart : source === 'bundled' && bundled ? bundled : generateChart(settings.bpm, settings.startTime, song);
 if (!__ADMIN__ && requested !== null) {
   const url = new URL(location.href); url.searchParams.delete('chart'); history.replaceState(null, '', url);
 }
@@ -101,6 +107,7 @@ if(demoMode){
   element('result-demo-note').hidden=false;
 }
 if (previewUid) {
+  element('demo-badge').textContent = '管理者 · 譜面の再生確認';
   const back = document.createElement('a'); back.href = `./admin.html?song=${encodeURIComponent(song.id)}&difficulty=${difficulty}`;
   back.className = 'editor-link'; back.textContent = '管理画面'; back.setAttribute('aria-label', '管理画面へ戻る');
   document.querySelector('.header-actions')!.prepend(back);
@@ -137,11 +144,11 @@ const sound = new TapSound(() => {
 sound.enabled = settings.sound;
 sound.volume = settings.soundVolume;
 sound.tapSound = settings.tapSound;
-sound.delay = settings.soundDelay;
+sound.delay = previewUid ? 0 : settings.soundDelay;
 const unbindLayout = bindDockLayout(document.querySelector('.stage')!, document.querySelector('.controls-dock')!);
 const unbindVenue = bindConcertVenue(element<HTMLCanvasElement>('game-canvas'), document.querySelector('.media-panel')!, document.querySelector('.live-layout')!);
 const result = element('result');
-const ranking = !__ADMIN__ && !previewUid && !demoMode && import.meta.env.MODE !== 'pages' ? mountResultRanking(song.id,difficulty,online?.json ?? JSON.stringify(bundled!)) : null;
+const ranking = !__ADMIN__ && !previewUid && !demoMode && import.meta.env.MODE !== 'pages' ? mountResultRanking(song.id,difficulty,rankingKey) : null;
 const status = element('player-status'), notice = element('game-notice');
 const restart = element<HTMLButtonElement>('restart');
 const settingsToggle = element<HTMLButtonElement>('settings-toggle');
@@ -292,7 +299,8 @@ function showResults(): void {
   }
 }
 function readTime(now: number, inputTimeStamp?: number): { time: number; playing: boolean } {
-  if (!player || failed) return { time: smoothedVideoTime - (settings.offset + settings.noteOffset) / 1000, playing: false };
+  const chartOffset = previewUid ? 0 : (settings.offset + settings.noteOffset) / 1000;
+  if (!player || failed) return { time: smoothedVideoTime - chartOffset, playing: false };
   try {
     // Also poll state: input cannot score during a state-event delivery delay.
     const observed = player.getPlayerState();
@@ -307,7 +315,7 @@ function readTime(now: number, inputTimeStamp?: number): { time: number; playing
     const wasStale = clockStale;
     clockStale = sample.stale;
     if (clockStale !== wasStale) { if (clockStale) sound.cancelPending(); setState(state); }
-    const gameTime = sample.time - (settings.offset + settings.noteOffset) / 1000;
+    const gameTime = sample.time - chartOffset;
     if (restartTarget !== null) {
       // Time and state arrive independently from the iframe. An old ENDED state
       // must not finish the fresh chart, even if the seek already reports zero.
@@ -347,7 +355,7 @@ function readTime(now: number, inputTimeStamp?: number): { time: number; playing
     return { time: gameTime - inputDelay, playing: sample.playing && !(calibration.active || songTiming.active) };
   } catch {
     showError('プレーヤーの再生時刻を取得できません。ページを再読み込みしてください。');
-    return { time: smoothedVideoTime - (settings.offset + settings.noteOffset) / 1000, playing: false };
+    return { time: smoothedVideoTime - chartOffset, playing: false };
   }
 }
 function setState(next: number): void {
@@ -539,7 +547,7 @@ function reflectSettings(): void {
   sound.tapSound = settings.tapSound;
   tapSound.value = settings.tapSound;
   soundTest.disabled = !settings.sound || settings.soundVolume === 0;
-  sound.delay = settings.soundDelay;
+  sound.delay = previewUid ? 0 : settings.soundDelay;
   travel.value = String(settings.travel);
   element('travel-value').textContent = `${settings.travel}秒`;
   soundVolume.value = String(settings.soundVolume);

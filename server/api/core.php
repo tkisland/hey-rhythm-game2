@@ -163,31 +163,69 @@ function rh_calculate(string $json, mixed $results): array {
     $baseScore=intdiv($basePoints*1000,count($notes));$comboBonus=intdiv($comboPoints*15,count($notes));
     return ['score'=>$baseScore+$comboBonus+$specialBonus,'maxCombo'=>$max,'baseScore'=>$baseScore,'comboBonus'=>$comboBonus,'specialBonus'=>$specialBonus];
 }
-function rh_publication(array $fields, string $song, string $videoId, string $difficulty, string $hash): ?string {
+function rh_timing_document(string $song, string $bundled): string {
+    return 'timing-v1-'.$song.'-'.hash('sha256',$bundled);
+}
+/** Keep the integer time shift in sync with applyChartTiming in the game. */
+function rh_apply_chart_timing(array $chart, int $origin): array {
+    $scale=1000000000;$maximum=7200*$scale;
+    if ($origin<0 || $origin>$maximum) throw new InvalidArgumentException('Invalid chart origin');
+    $nanoseconds=static fn(float $value): int => (int)floor($value*$scale+0.5);
+    $delta=$origin-$nanoseconds($chart['midiOrigin'] ?? $chart['beatOrigin'] ?? $chart['startTime']);
+    if ($delta===0) return $chart;
+    $shift=static function(float $value) use($delta,$nanoseconds,$scale,$maximum): float {
+        $time=$nanoseconds($value)+$delta;
+        if ($time<0 || $time>$maximum) throw new InvalidArgumentException('Invalid shifted chart time');
+        return $time/$scale;
+    };
+    $chart['beatOrigin']=$shift($chart['beatOrigin'] ?? $chart['startTime']);
+    $chart['startTime']=$shift($chart['startTime']);
+    $chart['midiOrigin']=$origin/$scale;
+    if (isset($chart['tempoChanges'])) {
+        foreach ($chart['tempoChanges'] as &$change) $change['time']=$shift($change['time']);
+        unset($change);
+    }
+    foreach ($chart['notes'] as &$note) {
+        foreach (['time','sourceTime','endTime','sourceEndTime'] as $key) {
+            if (isset($note[$key])) $note[$key]=$shift($note[$key]);
+        }
+        if (isset($note['path'])) {
+            foreach ($note['path'] as &$point) $point['time']=$shift($point['time']);
+            unset($point);
+        }
+    }
+    unset($note);
+    return $chart;
+}
+function rh_publication(array $fields, string $song, string $videoId, string $difficulty, string $hash, string $bundled): ?string {
     $json=$fields['json']['stringValue'] ?? '';$version=(int)($fields['schemaVersion']['integerValue'] ?? 0);
-    if (($fields['songId']['stringValue'] ?? '')!==$song || ($fields['videoId']['stringValue'] ?? '')!==$videoId
+    if (($fields['songId']['stringValue'] ?? '')!==rh_timing_document($song,$bundled) || ($fields['videoId']['stringValue'] ?? '')!==$videoId
         || (int)($fields['revision']['integerValue'] ?? 0)<1
         || !($difficulty==='normal' ? $version===1 && !isset($fields['difficulty']) : $version===2 && ($fields['difficulty']['stringValue'] ?? '')===$difficulty)
-        || !is_string($json) || strlen($json)>800000 || !hash_equals(hash('sha256',$json),$hash)) return null;
-    $chart=json_decode($json,true,64,JSON_THROW_ON_ERROR);
+        || !is_string($json) || strlen($json)>64) return null;
+    $origin=json_decode($json,true)['originNs'] ?? null;
+    if (!is_int($origin) || !hash_equals(hash('sha256',$bundled."\nstart-origin-ns:".$origin),$hash)) return null;
+    $chart=json_decode($bundled,true,64,JSON_THROW_ON_ERROR);
     if (($chart['videoId'] ?? '')!==$videoId || !is_array($chart['notes'] ?? null) || count($chart['notes'])!==(int)($fields['noteCount']['integerValue'] ?? -1)) return null;
-    return $json;
+    try { return json_encode(rh_apply_chart_timing($chart,$origin),JSON_THROW_ON_ERROR); }
+    catch (InvalidArgumentException) { return null; }
 }
 function rh_resolve(PDO $db, array $catalog, array $key): array {
     [$id,$song,$difficulty,$hash]=$key;
     $query=$db->prepare('SELECT * FROM rhythm_boards WHERE id=?');$query->execute([$id]);
     if ($board=$query->fetch()) return $board;
-    $json=$catalog['songs'][$song]['charts'][$difficulty] ?? null;
-    if (!is_string($json) || !hash_equals(hash('sha256',$json),$hash)) {
-        $json=null;$firebase=$catalog['firebase'] ?? null;
-        if ($firebase) {
-            $path='publishedCharts/'.rawurlencode($song).($difficulty==='normal' ? '' : '/difficulties/'.$difficulty);
+    $bundled=$catalog['songs'][$song]['charts'][$difficulty] ?? null;
+    $json=null;
+    if (is_string($bundled)) {
+        if (hash_equals(hash('sha256',$bundled),$hash)) $json=$bundled;
+        elseif ($firebase=$catalog['firebase'] ?? null) {
+            $path='publishedCharts/'.rawurlencode(rh_timing_document($song,$bundled)).($difficulty==='normal' ? '' : '/difficulties/'.$difficulty);
             $url='https://firestore.googleapis.com/v1/projects/'.rawurlencode($firebase['projectId']).'/databases/(default)/documents/'.$path.'?key='.rawurlencode($firebase['apiKey']);
             $context=stream_context_create(['http'=>['timeout'=>8,'follow_location'=>0],'ssl'=>['verify_peer'=>true,'verify_peer_name'=>true]]);
             $body=@file_get_contents($url,false,$context,0,2000000);
             if ($body!==false) {
                 $fields=json_decode($body,true,64,JSON_THROW_ON_ERROR)['fields'] ?? [];
-                $json=rh_publication($fields,$song,$catalog['songs'][$song]['videoId'],$difficulty,$hash);
+                $json=rh_publication($fields,$song,$catalog['songs'][$song]['videoId'],$difficulty,$hash,$bundled);
             }
         }
     }

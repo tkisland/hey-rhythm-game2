@@ -4,7 +4,8 @@ import './ranking.css';
 import {SONGS,findSong,isPublicDifficulty,songUrl} from './songs';
 import {DIFFICULTIES,findDifficulty,DEFAULT_DIFFICULTY} from './difficulties';
 import {bundledChart} from './bundled-charts';
-import {publishedChart} from './cloud-published';
+import {publishedTiming} from './cloud-published';
+import {chartTimingSource,timedChartRankingKey} from './chart-timing';
 import {rankingEnabled,rankingBoard,chartHash,loadRanking,renderRanking} from './ranking-api';
 
 const songSelect=document.getElementById('ranking-song') as HTMLSelectElement;
@@ -23,12 +24,13 @@ async function show():Promise<void>{
   const url=new URL(location.href);url.searchParams.set('song',song.id);url.searchParams.set('difficulty',difficulty);history.replaceState(null,'',url);
   if(!isPublicDifficulty(song,difficulty)){status.textContent='この難易度の譜面は準備中です。';return;}
   try {
-    const online=await publishedChart(song,difficulty),chart=online?.chart ?? bundledChart(song,difficulty);
-    if(current!==generation)return;
+    const chart=bundledChart(song,difficulty);
     if(!chart){status.textContent='この難易度の譜面は準備中です。';return;}
     play.href=songUrl(song,'game',false,difficulty);play.hidden=false;
     if(!await rankingEnabled()){if(current===generation)status.textContent=import.meta.env.MODE==='pages'?'テスト環境ではランキングを利用できません。本番サイトでご確認ください。':'ランキングは準備中です。';return;}
-    const entries=await loadRanking(rankingBoard(song.id,difficulty,await chartHash(online?.json ?? JSON.stringify(chart))));
+    const midi=await chartTimingSource(song.id,chart), timing=await publishedTiming(midi,difficulty);
+    if(current!==generation)return;
+    const entries=await loadRanking(rankingBoard(song.id,difficulty,await chartHash(timing ? timedChartRankingKey(midi,timing.originNs) : midi.json)));
     if(current!==generation)return;
     renderRanking(list,entries);status.textContent=entries.length?'点数 → 最大コンボ → 登録順で表示しています。':'まだ記録がありません。最初の記録を登録しよう！';
   }catch(error){if(current===generation)status.textContent=error instanceof Error?error.message:'ランキングを読み込めませんでした。';}

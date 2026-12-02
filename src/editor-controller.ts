@@ -7,7 +7,7 @@ import './style.css';
 import './editor.css';
 import './penlight.css';
 import { setLaneColors } from './colors';
-import { CUSTOM_CHART_KEY, EDITOR_KEY, EditorModel, copyChart, MAX_TIME, MIN_HOLD, emptyChart, inRange, loadChart, parseChart, storeChart, validateRange } from './editor-model';
+import { CUSTOM_CHART_KEY, EDITOR_KEY, EditorModel, MAX_TIME, MIN_HOLD, emptyChart, inRange, loadChart, parseChart, storeChart, validateRange } from './editor-model';
 import type { Division, NoteClipboard, TimeRange } from './editor-model';
 import { bindInput } from './input';
 import { loadSettings, normalizeSettings, saveSettings } from './settings';
@@ -25,26 +25,22 @@ import { songStorageKey, songUrl, songVideoUrl } from './songs';
 import type { Song } from './songs';
 import {DEFAULT_DIFFICULTY,difficultyLabel} from './difficulties';
 import type {Difficulty} from './difficulties';
-import type { Chart } from './chart';
 import { bundledChart } from './bundled-charts';
 import { beatToTime, bpmAt, tempoLabel, timeToBeat } from './tempo';
 
-export interface EditorOptions { song: Song; difficulty?:Difficulty; initialChart?: Chart; online?: boolean; onChange?(): void; preview?(chart: Chart): Promise<void> | void }
-export interface EditorHandle { chart(): Chart; pause(): void; dispose(): void }
-export function mountEditor(options: EditorOptions): EditorHandle {
+export function mountEditor({song,difficulty=DEFAULT_DIFFICULTY}: {song:Song; difficulty?:Difficulty}): {dispose(): void} {
 function el<T extends HTMLElement = HTMLElement>(id: string): T {
   const node = document.getElementById(id); if (!node) throw new Error(`Missing editor element: ${id}`);
   return node as T;
 }
 const input = (id: string) => el<HTMLInputElement>(id);
 const select = (id: string) => el<HTMLSelectElement>(id);
-const song = options.song, difficulty = options.difficulty ?? DEFAULT_DIFFICULTY;
 const editorKey = songStorageKey(EDITOR_KEY, song, difficulty), customKey = songStorageKey(CUSTOM_CHART_KEY, song, difficulty);
 document.title = `管理者用 譜面エディター — ${song.title}`;
 el('editor-song-title').textContent = `${song.title} / ${difficultyLabel(difficulty)} / ADMIN CHART EDITOR`;
 el<HTMLAnchorElement>('back-to-game').href = songUrl(song, 'game',false,difficulty);
 document.querySelector<HTMLAnchorElement>('.playback-info a')!.href = songVideoUrl(song);
-const model = new EditorModel(options.initialChart ?? (options.online ? emptyChart(song) : loadChart(editorKey, false, song) ?? emptyChart(song)));
+const model = new EditorModel(loadChart(editorKey, false, song) ?? emptyChart(song));
 const bundled = bundledChart(song,difficulty);
 const clock = new VideoClock();
 const sound = new TapSound(() => message('確認音を再生できません。端末の音量・ブラウザの音声設定をご確認ください。'));
@@ -174,14 +170,12 @@ function setArmed(value: boolean): void {
 }
 function save(): void {
   clearTimeout(saveTimer);
-  if (options.online) { el('save-status').textContent = '変更は未保存です。上の「下書きを保存」で保存してください。'; return; }
   el('save-status').textContent = storeChart(editorKey, model.chart) ? '編集内容をこのブラウザに保存しました。' : 'ブラウザに保存できません。JSONを書き出して保存してください。';
 }
 function changed(): void {
-  options.onChange?.();
   preview.sync(model.chart);
   refresh();
-  el('save-status').textContent = options.online ? '未保存の変更があります。' : '保存中…';
+  el('save-status').textContent = '保存中…';
   clearTimeout(saveTimer); saveTimer = window.setTimeout(save, 200);
   lastAudition = null;
 }
@@ -528,10 +522,6 @@ on('new-chart', () => { edit(() => model.replace(emptyChart(song))); setView(0);
 on('try-game', () => {
   stopPreview(); setArmed(false); save();
   if (!model.chart.notes.length) return;
-  if (options.online) {
-    void Promise.resolve(options.preview?.(copyChart(model.chart))).catch(error => message(error instanceof Error ? error.message : '試遊を開始できませんでした。'));
-    return;
-  }
   if (!storeChart(customKey, model.chart)) { message('試遊用の譜面を保存できません。ブラウザのストレージ設定を確認してください。JSONの書き出しは利用できます。'); return; }
   location.href = songUrl(song, 'game',true,difficulty);
 });
@@ -639,8 +629,8 @@ frameId = requestAnimationFrame(frame);
 function dispose(): void {
   if (disposed) return;
   disposed = true; cancelAnimationFrame(frameId); clearTimeout(saveTimer);
-  if (!options.online) save();
+  save();
   listeners.abort(); unbindInput(); timeline.destroy(); previewRenderer.destroy(); unbindPreviewTargets(); previewSound.destroy(); sound.destroy(); calibration.destroy(); disposePlayer();
 }
-return { chart: () => copyChart(model.chart), pause() { stopPreview(); setArmed(false); player?.pauseVideo(); sound.cancelPending(); }, dispose };
+return { dispose };
 }
