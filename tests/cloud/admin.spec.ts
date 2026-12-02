@@ -31,7 +31,9 @@ async function publish(page:Page) {
 async function setupPlayer(page:Page, useClock=false) {
   await page.route('https://fonts.googleapis.com/**',route=>route.fulfill({body:''}));
   await page.route('https://www.youtube.com/iframe_api',route=>route.fulfill({body:api}));
-  await page.addInitScript(()=>localStorage.setItem('hey-rhythm-settings-v1',JSON.stringify({sound:false})));
+  await page.addInitScript(()=>localStorage.setItem('hey-rhythm-settings-v1',JSON.stringify({
+    sound:false,noteOffset:new URLSearchParams(location.search).has('preview')?250:0,
+  })));
   if (useClock) {
     await page.clock.install();
     await page.clock.pauseAt(new Date(Date.now()+1000));
@@ -133,7 +135,10 @@ test('previews a saved draft without publishing and rejects anonymous preview ac
   await signIn(page);await page.locator('#alignment-plus-100').click();await page.locator('#try-game').click();
   await expect(page).toHaveURL(/preview=1&mode=demo/);await expect(page.locator('#chart-info')).toContainText('508 NOTES');
   await expect(page.getByRole('link',{name:'管理画面へ戻る'})).toBeVisible();
+  await page.clock.install();await page.clock.pauseAt(new Date(Date.now()+1000));
+  await checkFirstNote(page,7750);
   await page.evaluate(()=>{const video=(window as any).testVideo;video.seekTo(220);video.playVideo();video.setState(0);});
+  await page.clock.runFor(1700);
   await expect(page.locator('#result')).toBeVisible();
   await expect(page.locator('#result-share')).not.toBeVisible();
   await expect(page.locator('#result-ranking')).not.toBeVisible();expect(rankingRequests).toEqual([]);
