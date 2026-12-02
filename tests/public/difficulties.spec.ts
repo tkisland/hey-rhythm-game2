@@ -43,19 +43,19 @@ test('unpublished difficulty URLs cannot load YouTube or expose rankings',async(
   expect(youtube).toEqual([]);
 });
 
-test('selects PLAYFUL ROMANTIC with the supplied video and 539-note normal chart',async({page})=>{
+test('selects PLAYFUL ROMANTIC with the supplied video and 547-note normal chart',async({page})=>{
   await page.goto('/');await expect(page.locator('#song-count')).toHaveText(`${SONGS.length}曲 / 全${SONGS.length}曲`);
   await searchSongs(page,'PLAYFUL ROMANTIC');
   const card=page.locator('[data-song="playful-romantic"]');
   await expect(page.locator('.song-card')).toHaveCount(1);
-  await expect(card.locator('.song-meta')).toHaveText('98 → 195 → 196 BPM · 539 NOTES');
+  await expect(card.locator('.song-meta')).toHaveText('98 → 195 → 196 BPM · 547 NOTES');
   await expect(card.locator('.song-demo')).toHaveAttribute('href','./game.html?song=playful-romantic&mode=demo');
   await card.locator('.song-play').click();await expect(page.locator('#restart')).toBeEnabled();
   await expect(page).toHaveURL(/game.html\?song=playful-romantic$/);
   await expect(page.locator('#song-title')).toHaveText('PLAYFUL ROMANTIC');
   expect(await page.evaluate(()=>(window as any).testVideo.options.videoId)).toBe('94DtjMOtbP4');
   await expect(page.locator('#song-difficulty')).toHaveText('ふつう');
-  await expect(page.locator('#chart-info')).toContainText('539 NOTES');
+  await expect(page.locator('#chart-info')).toContainText('547 NOTES');
 });
 
 test('selects Happy Go Round with the supplied video and 678-note normal chart',async({page})=>{
