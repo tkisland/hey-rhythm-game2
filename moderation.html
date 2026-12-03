@@ -10,4 +10,12 @@
 <p class="field-help">新しい登録順・1ページ50件。過去の採点ルール・譜面の記録も表示します。</p>
 <p id="moderation-status" role="status"></p><ol id="moderation-entries" class="moderation-entries"></ol>
 <div class="moderation-filters"><button id="moderation-previous" class="text-button" disabled>前のページ</button><button id="moderation-next" class="text-button" disabled>次のページ</button></div>
+<section class="difficulty-admin" aria-labelledby="difficulty-heading">
+<h2 id="difficulty-heading">実測難度</h2>
+<p class="field-help">上で選んだ曲と難易度の集計を表示します。公開の切り替えは全曲に適用されます。</p>
+<button id="difficulty-publication" class="restart-button" type="button" role="switch" aria-checked="false" disabled>実測難度を公開</button>
+<p id="difficulty-status" role="status"></p>
+<p id="difficulty-summary" class="field-help"></p>
+<div id="difficulty-boards"></div>
+</section>
 </main></div><script type="module" src="/src/moderation.ts"></script></body></html>

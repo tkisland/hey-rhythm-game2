@@ -10,3 +10,13 @@
 .moderation-record label { display:block; margin:14px 0; font-size:12px; }
 .moderation-record input { display:block; width:100%; max-width:600px; margin-top:6px; font-size:16px; }
 .moderation-record.is-hidden { border-color:#77697e; background:#302632; }
+
+.difficulty-admin { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border); }
+.difficulty-admin [role="switch"][aria-checked="true"] { border-color: var(--lime); color: var(--lime); }
+#difficulty-boards details { padding: 10px 0; border-bottom: 1px solid var(--border); }
+#difficulty-boards summary { cursor: pointer; font-weight: 700; }
+#difficulty-boards p { font-size: .875rem; }
+.difficulty-histogram { list-style: none; padding: 0; max-width: 34rem; }
+.difficulty-histogram li { display: grid; grid-template-columns: 8rem minmax(0, 1fr) 4rem; align-items: center; gap: .25rem; font-size: .75rem; margin: .125rem 0; }
+.difficulty-histogram meter { width: 100%; }
+.difficulty-histogram li span { text-align: end; }

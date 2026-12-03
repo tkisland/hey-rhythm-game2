@@ -31,6 +31,7 @@ import {findDifficulty,difficultyLabel} from './difficulties';
 import type {Difficulty} from './difficulties';
 import {resultShareUrl} from './result-share';
 import {RankingError} from './ranking-api';
+import type {RankingResult} from './ranking-api';
 import {mountResultRanking} from './ranking-result';
 import { publishedTiming } from './cloud-published';
 import { cloudConfig } from './cloud-config';
@@ -156,6 +157,7 @@ const settingsPanel = element('settings-panel');
 let player: YouTubePlayer | null = null;
 let diagnosticMetadata: YouTubeMetadata | undefined, nextMetadataAt = 0;
 let state = -2, videoEnded = false;
+let lastPlayingChartTime = -Infinity, chartCompleted = true;
 let awaitingAudio = false, preparingPlayback = false, playRequest = 0;
 let audioPauseAt = -Infinity;
 const audioPrompt = 'ノーツ音の準備が必要です。ゲーム側の「ゲームスタート」を押してライブをはじめてください。';
@@ -171,7 +173,7 @@ const restartMessage = () => restartTimedOut ? '先頭からの再生を確認�
 let lastInputError: number | null = null;
 let resultShown = false, shareGeneration = 0;
 let retryShare:(()=>void)|null=null;
-let completionAt: number | null = null;
+let completion: {at:number;result:RankingResult;eligible:boolean}|null = null;
 const RESULT_DELAY_MS = 1500;
 let disposed = false;
 let frameId = 0;
@@ -234,10 +236,12 @@ function showHits(hits: Hit[], now: number): void {
 }
 function clearResults(): void {
   shareGeneration++;retryShare=null;
+  lastPlayingChartTime = -Infinity;
+  chartCompleted = true;
   element('result-share-status').hidden=true;
   element('result-share-retry').hidden=true;
   resultShown = false;
-  completionAt = null;
+  completion = null;
   result.hidden = true;
   result.querySelectorAll('details').forEach(details=>{details.open=false;});
   ranking?.clear();
@@ -253,10 +257,14 @@ function clearResults(): void {
 }
 function showResults(): void {
   if (restartTarget !== null || resultShown || !engine.finished) return;
-  if (completionAt === null && state !== PLAYER_STATE.PLAYING && state !== PLAYER_STATE.ENDED) return;
   const now = performance.now();
-  completionAt ??= now;
-  if (now - completionAt < RESULT_DELAY_MS) return;
+  if (completion === null) {
+    if (state !== PLAYER_STATE.PLAYING && state !== PLAYER_STATE.ENDED) return;
+    const finished = {score:engine.score,maxCombo:engine.maxCombo,results:engine.rankingJudgements()};
+    completion = {at:now,result:finished,eligible:engine.skipped===0 && videoRate===1};
+    if(completion.eligible && chartCompleted)void ranking?.recordCompletion(finished);
+  }
+  if (now - completion.at < RESULT_DELAY_MS) return;
   resultShown = true;
   result.hidden = false;
   element('show-result').hidden = false;
@@ -275,8 +283,7 @@ function showResults(): void {
     label.textContent = name; value.textContent = String(count);
     item.append(label, value); counts.append(item);
   }
-  const finishedResult={score:engine.score,maxCombo:engine.maxCombo,results:engine.rankingJudgements()};
-  const eligible=engine.skipped===0 && videoRate===1;
+  const {result:finishedResult,eligible}=completion;
   void ranking?.show(finishedResult,eligible);
   if(!__ADMIN__&&!previewUid&&!demoMode&&import.meta.env.MODE!=='pages'){
     const share=element<HTMLAnchorElement>('result-share'),shareStatus=element('result-share-status'),retry=element<HTMLButtonElement>('result-share-retry');
@@ -634,12 +641,16 @@ function frame(now: number): void {
   sound.setPlaybackActive(sample.playing || preparingPlayback);
   if (sample.playing) {
     ranking?.start();
+    lastPlayingChartTime = sample.time;
     const updates = demo ? demo.advance(sample.time,(lane,at)=>{if(sample.time-at<.12)sound.play(lane);})
       : engine.advance(compensateInput(sample.time, settings.inputOffset), renderer.pressed);
     if(demo)renderer.pressed=demo.pressed;
     showHits(updates,now);
   } else if (restartTarget === null && state === PLAYER_STATE.ENDED && !engine.finished) {
-    const end = Math.max(sample.time,...engine.notes.map(note => note.type === 'hold' ? note.endTime : note.time));
+    const chartEnd = Math.max(...engine.notes.map(note => note.type === 'hold' ? note.endTime : note.time));
+    // A premature ENDED event can still show a result, but cannot count as a completed chart.
+    chartCompleted = lastPlayingChartTime + .5 >= chartEnd;
+    const end = Math.max(sample.time,chartEnd);
     // Close any remaining judgement windows when playback has actually ended.
     showHits(engine.advance(end + 1,renderer.pressed),now);
   }

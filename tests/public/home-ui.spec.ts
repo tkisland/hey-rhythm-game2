@@ -1,5 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {SONGS} from '../../src/songs';
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
 import {api} from '../browser/mock-video';
 const thumbnail='<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#682f87"/></svg>';
 test.beforeEach(async({page})=>{
@@ -147,4 +149,26 @@ test('random play uses the public library beyond search and avoids the previous 
   await page.goto('/');
   await page.getByRole('button',{name:/ランダム/}).click();
   await expect(page).toHaveURL(/game\.html\?song=biscuit-case$/);
+});
+
+test('shows a star only for a published rating of the exact active chart',async({page})=>{
+  const songId='super-mommy-girls';
+  const catalog=JSON.parse(readFileSync('dist/api/catalog.json','utf8'));
+  const chartHash=createHash('sha256').update(catalog.songs[songId].charts.normal).digest('hex');
+  let ratings:object[]=[];
+  await page.route('**/api/difficulty.php',route=>route.fulfill({json:{ok:true,ratings}}));
+  await page.goto('/');
+  await expect(page.locator('.song-rating')).toHaveCount(0);
+  ratings=[
+    {songId,difficulty:'normal',chartHash,starsX2:7},
+    {songId,difficulty:'normal',chartHash:'f'.repeat(64),starsX2:10},
+    {songId:'biscuit-case',difficulty:'normal',chartHash,starsX2:2},
+  ];
+  await page.reload();
+  await expect(page.locator('.song-rating')).toHaveCount(1);
+  await expect(page.locator(`[data-song="${songId}"] .song-rating`)).toHaveText('実測難度 ★ 3.5');
+  ratings=[];
+  await page.reload();
+  await expect(page.locator('.song-rating')).toHaveCount(0);
+  await expect(page.locator(`[data-song="${songId}"]`)).not.toContainText('集計中');
 });

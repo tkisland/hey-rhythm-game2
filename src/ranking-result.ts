@@ -1,5 +1,6 @@
 import './ranking.css';
-import {chartHash,rankingBoard,rankingEnabled,createSharedResult,startRanking,loadRanking,submitRanking,normalizeRankingName,renderRanking,RankingError} from './ranking-api';
+import {chartHash,rankingBoard,rankingStatus,createSharedResult,startRanking,loadRanking,submitRanking,submitPlayStatistics,normalizeRankingName,renderRanking,RankingError} from './ranking-api';
+import {anonymousPlayId} from './anonymous-play-id';
 import type {RankingBoard,RankingResult} from './ranking-api';
 import type {Difficulty} from './difficulties';
 
@@ -32,7 +33,7 @@ export function mountResultRanking(songId:string,difficulty:Difficulty,json:stri
   keyGrid.replaceChildren(...keys);
   let draft='';
   let generation=0,alive=true,token:string|null=null,result:RankingResult|null=null,invalid='',submitted=false,busy=false;
-  let preparation:Promise<void>=Promise.resolve(),started=false;
+  let preparation:Promise<void>=Promise.resolve(),started=false,collectStatistics=false;
   const board:Promise<RankingBoard>=chartHash(json).then(hash=>rankingBoard(songId,difficulty,hash));
   const errorText=(error:unknown)=>error instanceof RankingError?error.message:'ランキングを利用できません。';
   let preparationError='';
@@ -79,17 +80,18 @@ export function mountResultRanking(songId:string,difficulty:Difficulty,json:stri
     generation++;token=null;result=null;invalid='';submitted=false;busy=false;preparationError='';section.hidden=true;
     panel.close();openButton.hidden=true;openButton.disabled=false;draft='';renderName();
     list.replaceChildren();registrationStatus('');
-    started=false;preparation=Promise.resolve();
+    started=false;collectStatistics=false;preparation=Promise.resolve();
   }
   function start():void {
     if(started || !alive || invalid)return;
     started=true;const current=generation;
     preparation=(async()=>{
       try {
-        const [enabled,currentBoard]=await Promise.all([rankingEnabled(),board]);
+        const [{enabled,statisticsEnabled},currentBoard]=await Promise.all([rankingStatus(),board]);
         if(!enabled)throw new RankingError('not_configured','ランキングは準備中です。');
         if(!alive || current!==generation)return;
-        const next=await startRanking(currentBoard);if(alive && current===generation)token=next;
+        const next=await startRanking(currentBoard);
+        if(alive && current===generation){token=next;collectStatistics=statisticsEnabled;}
       }catch(error){if(alive && current===generation)preparationError=errorText(error);}
     })();
   }
@@ -138,6 +140,14 @@ export function mountResultRanking(songId:string,difficulty:Difficulty,json:stri
     restart:reset,
     invalidate(reason:string){if(!result)invalid ||= reason;},
     clear(){panel.close();section.hidden=true;result=null;},
+    async recordCompletion(value:RankingResult):Promise<void>{
+      const current=generation;
+      if(!started || invalid)return;
+      await preparation;
+      if(alive && current===generation && collectStatistics && token && !invalid) {
+        await submitPlayStatistics(token,value,anonymousPlayId()).catch(()=>{/* Statistics never blocks results. */});
+      }
+    },
     async show(value:RankingResult,eligible:boolean):Promise<void>{
       const current=generation;result=value;section.hidden=false;openButton.hidden=true;status.textContent='ランキングを確認しています…';
       if(!started)invalid ||= '再生開始を確認できませんでした。もういちどプレイしてください。';
