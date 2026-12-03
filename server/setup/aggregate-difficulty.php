@@ -11,7 +11,8 @@ if($argc!==2 || !str_starts_with($argv[1],'/')){
 }
 require rtrim($argv[1],'/').'/api/difficulty-core.php';
 
-const RD_AGGREGATION_VERSION = 1;
+const RD_AGGREGATION_VERSION = 2;
+const RD_BASE_SCORE_CUTOFF = 100_000;
 
 /** Identify the source version used by both bundled and timing-adjusted boards. */
 function rd_source_hash(array $board,array $catalog): ?string {
@@ -39,8 +40,8 @@ function rd_refresh(PDO $db,array $catalog,array $config,int $end): int {
     try{
         $query=$db->prepare('SELECT board_id,COUNT(*) AS plays,COUNT(DISTINCT anonymous_hash) AS identities,
             SUM(anonymous_hash IS NULL) AS unidentified,SUM(base_score>=900000) AS reached_90,SUM(base_score>=950000) AS reached_95
-            FROM rhythm_play_statistics WHERE completed_at>=? AND completed_at<? GROUP BY board_id');
-        $query->execute([$start,$end]);
+            FROM rhythm_play_statistics WHERE completed_at>=? AND completed_at<? AND base_score>? GROUP BY board_id');
+        $query->execute([$start,$end,RD_BASE_SCORE_CUTOFF]);
         $boards=[];
         foreach($query as $row){
             $boards[$row['board_id']]=$row+['distribution'=>array_fill(0,11,0),'seen'=>0,'median_pair'=>0,'cross_song'=>0];
@@ -49,18 +50,18 @@ function rd_refresh(PDO $db,array $catalog,array $config,int $end): int {
         $query=$db->prepare('SELECT p.board_id,COUNT(DISTINCT p.anonymous_hash) AS cross_song FROM rhythm_play_statistics p
             JOIN rhythm_boards active_board ON active_board.id=p.board_id JOIN (
             SELECT q.anonymous_hash,b.rules_version FROM rhythm_play_statistics q JOIN rhythm_boards b ON b.id=q.board_id
-            WHERE q.anonymous_hash IS NOT NULL AND q.completed_at>=? AND q.completed_at<?
+            WHERE q.anonymous_hash IS NOT NULL AND q.completed_at>=? AND q.completed_at<? AND q.base_score>?
             GROUP BY q.anonymous_hash,b.rules_version HAVING COUNT(DISTINCT b.song_id)>=2
         ) common ON common.anonymous_hash=p.anonymous_hash AND common.rules_version=active_board.rules_version
-            WHERE p.completed_at>=? AND p.completed_at<? GROUP BY p.board_id');
-        $query->execute([$start,$end,$start,$end]);
+            WHERE p.completed_at>=? AND p.completed_at<? AND p.base_score>? GROUP BY p.board_id');
+        $query->execute([$start,$end,RD_BASE_SCORE_CUTOFF,$start,$end,RD_BASE_SCORE_CUTOFF]);
         foreach($query as $row)$boards[$row['board_id']]['cross_song']=(int)$row['cross_song'];
 
         $db->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY,false);
         try{
             $query=$db->prepare('SELECT board_id,base_score,COUNT(*) AS frequency FROM rhythm_play_statistics
-                WHERE completed_at>=? AND completed_at<? GROUP BY board_id,base_score ORDER BY board_id,base_score');
-            $query->execute([$start,$end]);
+                WHERE completed_at>=? AND completed_at<? AND base_score>? GROUP BY board_id,base_score ORDER BY board_id,base_score');
+            $query->execute([$start,$end,RD_BASE_SCORE_CUTOFF]);
             foreach($query as $row){
                 $board=&$boards[$row['board_id']];
                 $score=(int)$row['base_score'];
