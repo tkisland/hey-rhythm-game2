@@ -2,6 +2,8 @@
 declare(strict_types=1);
 require_once __DIR__.'/core.php';
 
+const RU_MIN_COMPLETION_SCORE = 500_000;
+
 function ru_enabled(array $catalog): bool {
     return ($catalog['songUnlocks'] ?? false)===true;
 }
@@ -53,8 +55,10 @@ function ru_update(PDO $db,array $config,array $catalog,?array $completion=null)
         if($rule!==null && !isset($released[$song]) && ($rule['date']===null || $rule['date']>$now)){
             rh_error(409,'song_locked','この曲はまだ解禁されていません。');
         }
-        $db->exec('UPDATE rhythm_song_unlock_progress SET play_count=play_count+1 WHERE id=1');
-        $total++;
+        if($completion['score']>=RU_MIN_COMPLETION_SCORE){
+            $db->exec('UPDATE rhythm_song_unlock_progress SET play_count=play_count+1 WHERE id=1');
+            $total++;
+        }
     }
 
     $pendingPlays=null;$pendingDate=null;$available=[];$daily=[];$recent=[];
