@@ -38,7 +38,7 @@ import { publishedTiming } from './cloud-published';
 import { cloudConfig } from './cloud-config';
 import { chartTimingSource, timedChartRankingKey } from './chart-timing';
 import type { SavedTiming } from './cloud-timing';
-import { bundledChart } from './bundled-charts';
+import { bundledChart, publicChartDifficulties } from './bundled-charts';
 import { bpmAt, tempoLabel } from './tempo';
 
 function element<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -92,9 +92,13 @@ if (!__ADMIN__) {
 }
 document.title = `HEY! RHYTHM! — ${song.title}`;
 element('song-title').textContent = song.title;
-element('stage-song-title').textContent = `${song.title} · ${difficultyLabel(difficulty)}`;
-element('song-difficulty').textContent = difficultyLabel(difficulty);
-element('result-difficulty').textContent = difficultyLabel(difficulty);
+const showDifficulty = __ADMIN__ || Boolean(previewUid) || publicChartDifficulties(song).length > 1;
+const levelLabel = difficultyLabel(difficulty);
+element('stage-song-title').textContent = showDifficulty ? `${song.title} · ${levelLabel}` : song.title;
+const songDifficulty = element('song-difficulty');
+songDifficulty.textContent = levelLabel;
+songDifficulty.hidden = !showDifficulty;
+element('result-difficulty').textContent = levelLabel;
 element('song-artist').textContent = `${song.artist} / OFFICIAL MV`;
 if (__ADMIN__) element<HTMLAnchorElement>('open-editor').href = songUrl(song, 'editor',false,difficulty);
 const normalizeGameSettings = __ADMIN__ ? normalizeSettings : normalizePlayerSettings;

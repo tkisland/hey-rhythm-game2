@@ -14,9 +14,9 @@ import bscHard from './charts/bsc002-hard.json';
 import bsc002 from './charts/bsc002.json';
 import smg005 from './charts/smg005.json';
 import { copyChart, parseChart } from './chart-data';
-import { BISCUIT_CASE, DEFAULT_SONG, PLAYFUL_ROMANTIC, HAPPY_GO_ROUND, POJI_POJI_GO, YOZORA_WITH_YOU, HEY_YUMMY, LOOK, BABY_BABY_BABY, COLORFUL_POP_RESISTANCE, MAGNET } from './songs';
+import { BISCUIT_CASE, DEFAULT_SONG, PLAYFUL_ROMANTIC, HAPPY_GO_ROUND, POJI_POJI_GO, YOZORA_WITH_YOU, HEY_YUMMY, LOOK, BABY_BABY_BABY, COLORFUL_POP_RESISTANCE, MAGNET, isPublicDifficulty } from './songs';
 import type { Song } from './songs';
-import { DEFAULT_DIFFICULTY } from './difficulties';
+import { DEFAULT_DIFFICULTY, DIFFICULTIES } from './difficulties';
 import type { Difficulty } from './difficulties';
 
 const charts = new Map([
@@ -36,9 +36,16 @@ const charts = new Map([
   ['smg005', parseChart(JSON.stringify(smg005), true, DEFAULT_SONG)],
   ['bsc002', parseChart(JSON.stringify(bsc002), true, BISCUIT_CASE)],
 ]);
-/** Fresh snapshots keep bundled charts independent from editor history and local storage. */
-export function bundledChart(song: Song, difficulty: Difficulty = DEFAULT_DIFFICULTY) {
+function findBundledChart(song: Song, difficulty: Difficulty) {
   const id = song.charts?.[difficulty] ?? (difficulty === DEFAULT_DIFFICULTY ? song.chartId : undefined);
   const chart = id ? charts.get(id) : undefined;
-  return chart && chart.videoId === song.videoId ? copyChart(chart) : null;
+  return chart && chart.videoId === song.videoId ? chart : null;
+}
+/** Fresh snapshots keep bundled charts independent from editor history and local storage. */
+export function bundledChart(song: Song, difficulty: Difficulty = DEFAULT_DIFFICULTY) {
+  const chart = findBundledChart(song, difficulty);
+  return chart ? copyChart(chart) : null;
+}
+export function publicChartDifficulties(song: Song) {
+  return DIFFICULTIES.filter(({id}) => isPublicDifficulty(song,id) && findBundledChart(song,id));
 }

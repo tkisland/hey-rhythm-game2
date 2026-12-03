@@ -6,9 +6,8 @@ import { dailySong, nextJapanDay, randomSong } from './song-spotlight';
 import { CUSTOM_CHART_KEY, EDITOR_KEY, loadChart, storeChart } from './editor-model';
 import { findSong, isPublicDifficulty, SONGS, songStorageKey, songUrl } from './songs';
 import type { Song } from './songs';
-import { bundledChart } from './bundled-charts';
+import { bundledChart, publicChartDifficulties } from './bundled-charts';
 import { tempoLabel } from './tempo';
-import type { Chart } from './chart';
 import { mountTutorial } from './tutorial';
 import { playableNotes } from './note-display';
 import {mountOnboarding} from './onboarding';
@@ -68,19 +67,11 @@ function render(): void {
   document.getElementById('song-count')!.textContent = library.length ? `${songs.length}曲 / 全${library.length}曲` : '';
   document.getElementById('song-empty')!.hidden = songs.length > 0 || (__SONG_UNLOCKS__ && unlocks===null);
   songs.forEach(song => {
-    const publicCharts = new Map<Difficulty, Chart>();
-    if (!__ADMIN__) {
-      for (const {id} of DIFFICULTIES) {
-        if (!isPublicDifficulty(song, id)) continue;
-        const chart = bundledChart(song, id);
-        if (chart) publicCharts.set(id, chart);
-      }
-    }
-    const levels = __ADMIN__ ? DIFFICULTIES : DIFFICULTIES.filter(({id}) => publicCharts.has(id));
-    const defaultLevel = __ADMIN__ || publicCharts.has(DEFAULT_DIFFICULTY) ? DEFAULT_DIFFICULTY : levels[0]?.id ?? DEFAULT_DIFFICULTY;
+    const levels = __ADMIN__ ? DIFFICULTIES : publicChartDifficulties(song);
+    const defaultLevel = levels.find(({id}) => id === DEFAULT_DIFFICULTY)?.id ?? levels[0]?.id ?? DEFAULT_DIFFICULTY;
     const difficulty = selected.get(song.id) ?? defaultLevel;
     const saved = __ADMIN__ ? savedChart(song, difficulty) : null;
-    const bundled = __ADMIN__ ? bundledChart(song, difficulty) : publicCharts.get(difficulty);
+    const bundled = levels.some(({id}) => id === difficulty) ? bundledChart(song, difficulty) : null;
     const card = node('article', 'song-card'); card.dataset.song = song.id;
     const artwork = songArt(song);
     const body = node('div', 'song-card-body');
