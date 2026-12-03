@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-require_once __DIR__.'/core.php';
+require_once __DIR__.'/song-unlocks-core.php';
 
 function rd_config(array $config): array {
     $window=max(1,min(365,(int)($config['statistics_window_days'] ?? 90)));
@@ -13,7 +13,7 @@ function rd_config(array $config): array {
     ];
 }
 
-function rd_record(PDO $db,array $config,array $data): array {
+function rd_record(PDO $db,array $config,array $data,array $catalog): array {
     if(($config['statistics_enabled'] ?? false)!==true)return ['collected'=>false];
     $id=$data['anonymousId'] ?? null;
     if($id!==null && (!is_string($id) || !preg_match('/^[a-f0-9]{32}$/D',$id))) {
@@ -22,7 +22,7 @@ function rd_record(PDO $db,array $config,array $data): array {
     $anonymous=$id===null?null:hash_hmac('sha256','difficulty-anonymous-v1:'.$id,rh_rate_key($config));
     $db->beginTransaction();
     try {
-        [$tokenHash,,$board,$result,$fingerprint]=rh_validated_play($db,$data,false);
+        [$tokenHash,$session,$board,$result,$fingerprint]=rh_validated_play($db,$data,false);
         $query=$db->prepare('SELECT result_hash FROM rhythm_play_statistics WHERE token_hash=?');
         $query->execute([$tokenHash]);
         $previous=$query->fetchColumn();
@@ -36,6 +36,9 @@ function rd_record(PDO $db,array $config,array $data): array {
                 VALUES (?,?,?,?,?,?,?,?,?,?)');
             $query->execute([$tokenHash,$board['id'],$anonymous,$fingerprint,$result['baseScore'],
                 $counts['PERFECT'] ?? 0,$counts['GREAT'] ?? 0,$counts['GOOD'] ?? 0,$counts['MISS'] ?? 0,time()]);
+            if(ru_enabled($catalog))ru_update($db,$config,$catalog,[
+                'issued_at'=>$session['issued_at'],'song_id'=>$board['song_id'],
+            ]);
         }
         $db->commit();
         return ['collected'=>true];
@@ -68,6 +71,7 @@ function rd_public(PDO $db,array $config): array {
     $rows=$query->fetchAll();
     if(!$rows)return ['ratings'=>[]];
     $catalog=rh_catalog();
+    $available=ru_enabled($catalog)?array_fill_keys(ru_availability($db,$config,$catalog)['songIds'],true):null;
     $settings=rd_config($config);
     $ratings=[];
     foreach($rows as $row) {
@@ -75,6 +79,7 @@ function rd_public(PDO $db,array $config): array {
         $bundled=$song['charts'][$row['difficulty']] ?? null;
         $stars=rd_stars($row);
         if($stars===null || !rd_has_sample($row,$settings) || $row['source_hash']===null
+            || ($available!==null && !isset($available[$row['song_id']]))
             || isset($song['publicDifficulties']) && !in_array($row['difficulty'],$song['publicDifficulties'],true)
             || !is_string($bundled) || !hash_equals($row['source_hash'],hash('sha256',$bundled)))continue;
         $ratings[]=['songId'=>$row['song_id'],'difficulty'=>$row['difficulty'],'chartHash'=>$row['chart_hash'],'starsX2'=>$stars];

@@ -17,6 +17,8 @@ import { mountMenuSettings } from './menu-settings';
 import {DIFFICULTIES,DEFAULT_DIFFICULTY,findDifficulty} from './difficulties';
 import type {Difficulty} from './difficulties';
 import {loadDifficultyRatings,ratingText} from './difficulty-ratings';
+import {loadSongUnlocks} from './song-unlocks';
+import type {SongUnlocks} from './song-unlocks';
 
 const list = document.getElementById('song-list')!;
 const search = document.getElementById('song-search') as HTMLInputElement;
@@ -39,6 +41,8 @@ const disposeOnboarding = __ADMIN__ ? () => {} : mountOnboarding({
 });
 const selected = new Map<string,Difficulty>();
 let difficultyRatings = new Map<string,number>();
+let unlocks: SongUnlocks | null = null;
+const librarySongs = () => __SONG_UNLOCKS__ ? SONGS.filter(song=>unlocks?.songIds.includes(song.id)) : SONGS;
 const savedChart = (song: Song,difficulty:Difficulty) => loadChart(songStorageKey(EDITOR_KEY, song,difficulty), true, song) ?? loadChart(songStorageKey(CUSTOM_CHART_KEY, song,difficulty), true, song);
 function node<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = ''): HTMLElementTagNameMap[K] {
   const element = document.createElement(tag); element.className = className; element.textContent = text; return element;
@@ -58,10 +62,11 @@ function showNotice(text: string): void { notice.textContent = text; notice.hidd
 function render(): void {
   const focused = document.activeElement instanceof HTMLSelectElement ? document.activeElement.id : null;
   const query = search.value.trim().toLocaleLowerCase();
-  const songs = sortSongs(SONGS.filter(song => `${song.title} ${song.artist}`.toLocaleLowerCase().includes(query)),sort);
+  const library=librarySongs();
+  const songs = sortSongs(library.filter(song => `${song.title} ${song.artist}`.toLocaleLowerCase().includes(query)),sort);
   list.replaceChildren();
-  document.getElementById('song-count')!.textContent = `${songs.length}曲 / 全${SONGS.length}曲`;
-  document.getElementById('song-empty')!.hidden = songs.length > 0;
+  document.getElementById('song-count')!.textContent = library.length ? `${songs.length}曲 / 全${library.length}曲` : '';
+  document.getElementById('song-empty')!.hidden = songs.length > 0 || (__SONG_UNLOCKS__ && unlocks===null);
   songs.forEach(song => {
     const publicCharts = new Map<Difficulty, Chart>();
     if (!__ADMIN__) {
@@ -136,7 +141,7 @@ function render(): void {
   });
   if(focused)document.getElementById(focused)?.focus({preventScroll:true});
 }
-function mountSongSpotlight(): void {
+function mountSongSpotlight(): () => void {
   const section = document.getElementById('song-spotlight')!;
   const random = document.querySelector<HTMLButtonElement>('#random-song')!;
   const daily = document.querySelector<HTMLAnchorElement>('#daily-song')!;
@@ -144,10 +149,13 @@ function mountSongSpotlight(): void {
   const storageKey = 'hey-rhythm-last-random-song-v1';
   let previous: string | null = null, dailyId: string | undefined, midnightTimer = 0;
   try { previous = sessionStorage.getItem(storageKey); } catch { /* The menu works with storage disabled. */ }
-  const available = () => SONGS.filter(song => isPublicDifficulty(song, DEFAULT_DIFFICULTY)
+  if(__SONG_UNLOCKS__)document.getElementById('random-song-description')!.textContent='解禁済みの曲からおまかせ';
+  const available = () => librarySongs().filter(song => isPublicDifficulty(song, DEFAULT_DIFFICULTY)
     && bundledChart(song, DEFAULT_DIFFICULTY));
   const refresh = () => {
-    const songs = available(), now = Date.now(), today = dailySong(songs, now);
+    const songs = available(), now = Date.now();
+    const candidates=__SONG_UNLOCKS__ ? songs.filter(song=>unlocks?.dailySongIds.includes(song.id)) : songs;
+    const today=dailySong(candidates,now,__SONG_UNLOCKS__);
     random.hidden = !songs.length;
     daily.hidden = !today;
     section.hidden = random.hidden && daily.hidden;
@@ -159,7 +167,10 @@ function mountSongSpotlight(): void {
     }
     dailyId = today?.id;
     clearTimeout(midnightTimer);
-    midnightTimer = window.setTimeout(refresh, nextJapanDay(now) - now);
+    midnightTimer = window.setTimeout(()=>{
+      if(__SONG_UNLOCKS__)void refreshUnlocks();
+      else refresh();
+    }, nextJapanDay(now) - now);
   };
   random.addEventListener('click', () => {
     const song = randomSong(available(), previous);
@@ -168,17 +179,22 @@ function mountSongSpotlight(): void {
     try { sessionStorage.setItem(storageKey, song.id); } catch { /* Selection still works. */ }
     location.assign(songUrl(song, 'game'));
   }, { signal: listeners.signal });
-  window.addEventListener('pageshow', refresh, { signal: listeners.signal });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); }, { signal: listeners.signal });
+  if(!__SONG_UNLOCKS__){
+    window.addEventListener('pageshow', refresh, { signal: listeners.signal });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); }, { signal: listeners.signal });
+  }
   listeners.signal.addEventListener('abort', () => clearTimeout(midnightTimer), { once: true });
   refresh();
+  return refresh;
 }
-if (!__ADMIN__) mountSongSpotlight();
+const refreshSpotlight=__ADMIN__ ? ()=>{} : mountSongSpotlight();
 
 const params = new URLSearchParams(location.search), legacy = params.get('chart');
 if (params.has('missing-song')) showNotice('指定された曲が見つかりませんでした。楽曲一覧から選び直してください。');
 if (params.has('missing-difficulty')) showNotice('指定された難易度が見つかりませんでした。難易度を選び直してください。');
 if (params.has('unavailable-song')) showNotice('この曲の譜面は準備中です。ほかの曲を選んでください。');
+if (params.has('locked-song')) showNotice('この曲はまだ解禁されていません。遊べる曲を選んでください。');
+if (params.has('unlock-unavailable')) showNotice('楽曲の解禁状況を確認できませんでした。しばらくしてからもう一度お試しください。');
 if (legacy === 'custom' || legacy === 'test' || legacy === 'bundled') {
   const song = findSong(params.get('song'));
   const difficulty=findDifficulty(params.get('difficulty'));
@@ -216,7 +232,40 @@ function refreshDifficultyRatings(): void {
     });
   }).catch(()=>{/* The song list works independently of difficulty ratings. */});
 }
-window.addEventListener('pageshow', event=>{render();if(event.persisted)refreshDifficultyRatings();}, { signal: listeners.signal });
+let unlockRequest: Promise<void> | null = null;
+const unlockProgress=document.getElementById('song-unlock-progress')!;
+function refreshUnlocks(): Promise<void> {
+  if(unlockRequest)return unlockRequest;
+  unlockRequest=loadSongUnlocks(listeners.signal).then(state=>{
+    const changed=state.songIds.join()!==unlocks?.songIds.join();
+    unlocks=state;
+    const {remainingPlays,nextReleaseAt}=state;
+    const date=nextReleaseAt===null ? '' : new Intl.DateTimeFormat('ja-JP',{month:'long',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'Asia/Tokyo'}).format(nextReleaseAt*1000);
+    const message=remainingPlays===null ? (date ? `次の曲は${date}公開予定` : '') : `次の曲まであと${remainingPlays.toLocaleString('ja-JP')}プレイ`;
+    if(unlockProgress.textContent!==message)unlockProgress.textContent=message;
+    unlockProgress.hidden=!message;
+    if(changed){render();refreshDifficultyRatings();}
+    refreshSpotlight();
+  }).catch(()=>{
+    if(unlocks===null && !listeners.signal.aborted)unlockProgress.textContent='楽曲の解禁状況を確認できません。ページを再読み込みしてください。';
+  }).finally(()=>{unlockRequest=null;});
+  return unlockRequest;
+}
+if(__SONG_UNLOCKS__){
+  unlockProgress.hidden=false;
+  unlockProgress.textContent='楽曲の解禁状況を確認しています…';
+  void refreshUnlocks();
+  const timer=window.setInterval(()=>{if(!document.hidden)void refreshUnlocks();},30000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshUnlocks();},{signal:listeners.signal});
+  listeners.signal.addEventListener('abort',()=>clearInterval(timer),{once:true});
+}
+window.addEventListener('pageshow', event=>{
+  render();
+  if(event.persisted){
+    if(__SONG_UNLOCKS__)void refreshUnlocks().then(refreshDifficultyRatings);
+    else refreshDifficultyRatings();
+  }
+}, { signal: listeners.signal });
 render();
-refreshDifficultyRatings();
+if(!__SONG_UNLOCKS__)refreshDifficultyRatings();
 if (import.meta.hot) import.meta.hot.dispose(() => { listeners.abort(); ratingsRequest?.abort(); disposeOnboarding(); disposeTutorial(); menuSettings.destroy(); });

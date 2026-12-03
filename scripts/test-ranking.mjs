@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {prepareAdminAuth} from './lib/admin-auth-fixture.mjs';
 import {testModeration} from './lib/test-moderation-contract.mjs';
 import {testDifficulty} from './lib/test-difficulty-contract.mjs';
+import {testSongUnlocks} from './lib/test-song-unlocks-contract.mjs';
 import {testSharedResults} from './lib/test-share-contract.mjs';
 import {execFileSync} from 'node:child_process';
 import {createHash,randomUUID} from 'node:crypto';
@@ -267,6 +268,7 @@ try {
   sql('TRUNCATE TABLE rhythm_rate_limits;');
   await testModeration({api,docker,sql,start,perfect,board:{...board,difficulty:'hard'},php,catalog,putCatalog,auth});
   await testDifficulty({api,docker,sql,start,perfect,miss,board:{...board,difficulty:'hard'},php,catalog,putCatalog,auth});
+  await testSongUnlocks({api,docker,sql,start,perfect,board:{...board,difficulty:'hard'},php,catalog,putCatalog});
   const expired=await start();sql(`UPDATE rhythm_sessions SET expires_at=1 WHERE token_hash='${hash(expired)}';`);
   await api('submit',{token:expired,name:'ABCDE',...perfect},410);
   sql('TRUNCATE TABLE rhythm_rate_limits;');

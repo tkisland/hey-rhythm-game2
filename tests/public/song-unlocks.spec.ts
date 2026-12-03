@@ -1,0 +1,75 @@
+import {expect,test} from '@playwright/test';
+import {api,installVideoTestClock} from '../browser/mock-video';
+
+const base='http://127.0.0.1:4182';
+const current='super-mommy-girls',next='magnet';
+const time=new Date('2027-01-14T14:59:00Z');
+const midnight=new Date('2027-01-14T15:00:00Z');
+test.skip(process.env.VITE_SONG_UNLOCKS!=='true','Run with VITE_SONG_UNLOCKS=true to test a campaign build.');
+
+test.beforeEach(async({page})=>{
+  await page.route('https://fonts.googleapis.com/**',route=>route.fulfill({body:''}));
+  await page.route('https://i.ytimg.com/**',route=>route.fulfill({status:404,body:''}));
+  await page.route('https://firestore.googleapis.com/**',route=>route.fulfill({status:404,body:'{}'}));
+  await page.route('https://www.youtube.com/iframe_api',route=>route.fulfill({body:api}));
+  await page.route('**/api/difficulty.php',route=>route.fulfill({json:{ok:true,ratings:[]}}));
+  await page.route('**/api/ranking.php**',route=>route.fulfill({json:{ok:true,enabled:false}}));
+  await page.addInitScript(()=>localStorage.setItem('hey-rhythm-onboarding-v1',JSON.stringify({seen:true,tutorial:true,timing:true})));
+});
+
+test('shows only available songs, updates progress and adds new releases to the next daily rotation',async({page})=>{
+  let released=false;
+  const dayAfter=Date.parse('2027-01-15T12:00:00+09:00');
+  let currentTime=time.getTime();
+  await installVideoTestClock(page,time);
+  await page.clock.pauseAt(new Date(time.getTime()+1000));
+  await page.route('**/api/song-unlocks.php',route=>route.fulfill({json:{
+    ok:true,enabled:true,songIds:released?[current,next]:[current],
+    dailySongIds:currentTime<midnight.getTime()?[current]:[current,next],
+    remainingPlays:released?null:1,nextReleaseAt:null,
+  }}));
+  await page.goto(base+'/');
+  await expect(page.locator('.song-card')).toHaveCount(1);
+  await expect(page.locator('#song-unlock-progress')).toHaveText('次の曲まであと1プレイ');
+  await expect(page.locator('#daily-song')).toHaveAttribute('href',new RegExp(current));
+  await page.getByRole('button',{name:'曲を検索'}).click();
+  await page.locator('#song-search').fill('MAGNET');
+  await expect(page.locator('.song-card')).toHaveCount(0);
+  released=true;
+  await page.clock.fastForward(31000);
+  await expect(page.locator(`[data-song="${next}"]`)).toBeVisible();
+  await expect(page.locator('#song-unlock-progress')).toBeHidden();
+  await expect(page.locator('#daily-song')).toHaveAttribute('href',new RegExp(current));
+  currentTime=dayAfter;
+  await page.clock.fastForward(dayAfter-time.getTime()-32000);
+  const roster=[current,next];
+  const day=Math.floor((dayAfter+9*3600000)/86400000);
+  await expect(page.locator('#daily-song')).toHaveAttribute('href',new RegExp(roster[day%2]));
+  await page.evaluate(song=>{sessionStorage.setItem('hey-rhythm-last-random-song-v1',song);},current);
+  await page.reload();
+  await page.locator('#random-song').click();
+  await expect(page).toHaveURL(new RegExp(`game.html\\?song=${next}`));
+});
+
+test('blocks direct play or demonstration and omits the locked song from rankings',async({page})=>{
+  await page.route('**/api/song-unlocks.php',route=>route.fulfill({json:{
+    ok:true,enabled:true,songIds:[current],dailySongIds:[current],remainingPlays:2,nextReleaseAt:null,
+  }}));
+  let playerRequests=0;
+  await page.route('https://www.youtube.com/iframe_api',route=>{playerRequests++;return route.fulfill({body:api});});
+  for(const mode of ['', '&mode=demo']){
+    await page.goto(base+`/game.html?song=${next}${mode}`);
+    await expect(page).toHaveURL(/locked-song=1/);
+    await expect(page.locator('#menu-notice')).toContainText('まだ解禁されていません');
+  }
+  await page.goto(base+`/rankings.html?song=${next}`);
+  await expect(page.locator('#ranking-song option')).toHaveCount(1);
+  await expect(page.locator('#ranking-song')).toHaveValue(current);
+  expect(playerRequests).toBe(0);
+
+  await page.route('**/api/song-unlocks.php',route=>route.fulfill({status:503,body:'{}'}));
+  await page.goto(base+`/game.html?song=${next}`);
+  await expect(page).toHaveURL(/unlock-unavailable=1/);
+  await expect(page.locator('.song-play')).toHaveCount(0);
+  expect(playerRequests).toBe(0);
+});
