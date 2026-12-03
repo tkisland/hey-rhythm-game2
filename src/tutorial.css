@@ -1,6 +1,3 @@
-.menu-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
-.menu-heading .admin-notice { flex-basis:100%; }
-.tutorial-open { min-height:44px; padding:9px 16px; border:1px solid var(--border); border-radius:8px; background:var(--tint); color:var(--text); font-size:12px; }
 body.tutorial-visible { overflow:hidden; }
 .tutorial-dialog { width:min(620px,calc(100% - 12px)); max-height:calc(100svh - 16px); overflow:auto; padding:18px; border:1px solid var(--border); border-radius:16px; background:var(--surface); color:var(--text); }
 .tutorial-dialog::backdrop { background:var(--backdrop); }

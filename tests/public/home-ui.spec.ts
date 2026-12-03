@@ -26,7 +26,13 @@ test('search is opt-in, keyboard accessible and closing it restores the whole li
 });
 test('compact cards use video thumbnails with equal touch targets and survive missing artwork',async({page})=>{
  await page.goto('/');
- await expect(page.getByRole('heading',{name:'曲を選ぶ'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'曲を選ぶ',exact:true})).toHaveCount(0);
+ await expect(page.locator('footer')).not.toContainText('匿名ID');
+ const actions=page.getByRole('navigation',{name:'ゲームメニュー'});
+ await expect(actions.getByRole('button',{name:'遊び方'})).toBeVisible();
+ await expect(actions.getByRole('button',{name:'設定'})).toBeVisible();
+ await expect(actions.getByRole('link',{name:'ランキング'})).toHaveAttribute('href','./rankings.html');
+ expect(new Set(await actions.locator('.menu-action').evaluateAll(elements=>elements.map(element=>getComputedStyle(element).backgroundColor))).size).toBe(3);
  await expect(page.locator('.song-card')).toHaveCount(SONGS.length);
  for(const song of SONGS){
   const card=page.locator(`[data-song="${song.id}"]`),img=card.locator('img');
@@ -39,6 +45,11 @@ test('compact cards use video thumbnails with equal touch targets and survive mi
  for(const width of [320,390,1280]){
   await page.setViewportSize({width,height:900});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  for(const action of await actions.locator('.menu-action').all()){
+   const box=(await action.boundingBox())!;
+   expect(box.height).toBeGreaterThanOrEqual(44);
+   expect(box.x+box.width).toBeLessThanOrEqual(width);
+  }
   for(const card of await page.locator('.song-card').all()){
    expect((await card.boundingBox())!.height).toBeLessThanOrEqual(175);
    for(const action of await card.locator('.song-actions > *').all())expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(44);

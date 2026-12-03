@@ -7,7 +7,7 @@ test.beforeEach(async({page})=>{
   await page.route('https://www.youtube.com/iframe_api',r=>r.fulfill({body:api}));
 });
 
-test('first visit prompts once without media, skip leaves a resumable checklist and keeps play available',async({page})=>{
+test('first visit prompts once without media and skipping leaves the tutorial and play available',async({page})=>{
   const requests:string[]=[];page.on('request',r=>{if(r.url().includes('youtube.com'))requests.push(r.url());});
   await page.goto('/');await expect(page.locator('#onboarding')).toBeVisible();
   await expect(page.locator('#onboarding-title')).toBeFocused();
@@ -32,21 +32,20 @@ test('first visit prompts once without media, skip leaves a resumable checklist 
   }
   expect(requests).toEqual([]);
   await page.locator('#onboarding-later').click();await expect(page.locator('#onboarding')).not.toBeVisible();
-  await expect(page.locator('#onboarding-resume')).toBeFocused();
+  await expect(page.locator('#open-tutorial')).toBeFocused();
   await page.reload();await expect(page.locator('#onboarding')).not.toBeVisible();
-  await expect(page.locator('#onboarding-reminder')).toBeVisible();
-  await page.locator('#onboarding-resume').click();await expect(page.locator('#onboarding')).toBeVisible();
+  await expect(page.getByText('はじめての準備',{exact:true})).toHaveCount(0);
+  await page.locator('#open-tutorial').click();await expect(page.locator('#tutorial')).toBeVisible();
   await page.keyboard.press('Escape');await page.locator('.song-play').first().click();
   await expect(page).toHaveURL(/game\.html/);
 });
 
-test('opening and skipping tutorial pages is not completion and retains the pending reminder',async({page})=>{
+test('opening and skipping tutorial pages does not mark the tutorial as complete',async({page})=>{
   await page.goto('/');await page.locator('#onboarding-tutorial').click();
   await expect(page.locator('#tutorial')).toBeVisible();await expect(page.locator('#onboarding')).not.toBeVisible();
   for(let i=0;i<6;i++)await page.locator('#tutorial-next').click();
   await expect(page.locator('#tutorial')).not.toBeVisible();
   expect(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)!),key)).toMatchObject({seen:true,tutorial:false,timing:false});
-  await page.locator('#onboarding-resume').click();await expect(page.locator('#onboarding-tutorial-status')).toHaveText('未確認');
 });
 
 test('all six rehearsals lead to timing check, watched-and-saved alignment completes setup and survives reload',async({page})=>{
@@ -64,17 +63,17 @@ test('all six rehearsals lead to timing check, watched-and-saved alignment compl
   expect(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)!),key)).toMatchObject({tutorial:true,timing:false});
   await page.locator('#tutorial-next').click();await expect(page.locator('#song-timing-start')).toBeEnabled();
   // Saving without observing a cue does not check off timing.
-  await page.locator('#song-timing-close').click();await page.locator('#settings-close').click();
-  await page.locator('#onboarding-resume').click();await expect(page.locator('#onboarding-tutorial-status')).toHaveText('✓ 確認済み');
-  await page.locator('#onboarding-timing').click();await expect(page.locator('#song-timing-start')).toBeEnabled();
+  await page.locator('#song-timing-apply').click();
+  expect(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)!),key)).toMatchObject({tutorial:true,timing:false});
+  await page.locator('#song-calibrate').click();await expect(page.locator('#song-timing-start')).toBeEnabled();
   await page.locator('#song-timing-start').click();
   await page.evaluate(()=>{const v=(window as any).testVideo;v.liveClock=false;v.seekTo(6);});
   await page.clock.runFor(100);
   await page.locator('#song-timing-apply').click();
   await expect(page.locator('.song-timing-preview')).not.toBeVisible();await expect(page.locator('#settings-panel')).not.toBeVisible();
   await expect(page.locator('.onboarding-ready')).toHaveText('準備OK！曲を選んで遊ぼう。');
-  await expect(page.locator('#onboarding-reminder')).not.toBeVisible();
-  await page.reload();await expect(page.locator('#onboarding')).not.toBeVisible();await expect(page.locator('#onboarding-reminder')).not.toBeVisible();
+  await page.reload();await expect(page.locator('#onboarding')).not.toBeVisible();
+  await expect(page.locator('.onboarding-ready')).not.toBeVisible();
   await page.locator('#settings-toggle').click();await expect(page.locator('#settings-panel')).toBeVisible();
 });
 
@@ -91,8 +90,7 @@ test('timing can be checked first; unopened cues and cancellation never check it
   await page.locator('#song-timing-start').click();
   await page.evaluate(async()=>{const v=(window as any).testVideo;v.liveClock=false;v.seekTo(6);await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);});
   await page.locator('#song-timing-apply').click();await expect(page.locator('#settings-panel')).not.toBeVisible();
-  await page.locator('#onboarding-resume').click();await expect(page.locator('#onboarding-timing-status')).toHaveText('✓ 確認済み');
-  await expect(page.locator('#onboarding-tutorial-status')).toHaveText('未確認');
+  expect(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)!),key)).toMatchObject({timing:true,tutorial:false});
 });
 
 test('storage failures and small viewports preserve escape and access to play',async({page})=>{
@@ -114,5 +112,5 @@ test('timing confirmed inside the game is recognized when returning to song sele
   await page.evaluate(async()=>{const v=(window as any).testVideo;v.liveClock=false;v.seekTo(6);await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);});
   await page.locator('#song-timing-apply').click();
   expect(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)!),key)).toMatchObject({tutorial:true,timing:true});
-  await page.goto('/');await expect(page.locator('#onboarding')).not.toBeVisible();await expect(page.locator('#onboarding-reminder')).not.toBeVisible();
+  await page.goto('/');await expect(page.locator('#onboarding')).not.toBeVisible();
 });
