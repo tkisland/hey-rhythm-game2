@@ -12,8 +12,16 @@ export function mountOnboarding(actions: {tutorial():void;timing():void}): () =>
   dialog.innerHTML=`<h2 id="onboarding-title" tabindex="-1">はじめてのLIVEの前に</h2>
     <p id="onboarding-description">遊び方を試して、音とノーツのタイミングを確認しよう！</p>
     <ol class="onboarding-steps">
-      <li><button id="onboarding-tutorial" type="button">① 遊び方を体験する</button><span id="onboarding-tutorial-status"></span><p>6つの練習で、レスの受け止め方を試そう。成功数は問いません。</p></li>
-      <li><button id="onboarding-timing" type="button">② タイミングをチェックする</button><span id="onboarding-timing-status"></span><p>専用動画の光・音とノーツを合わせよう。ずれていなければ、そのまま保存でOK。</p></li>
+      <li>
+        <button id="onboarding-tutorial" type="button" aria-describedby="onboarding-tutorial-status onboarding-tutorial-help">遊び方を体験する</button>
+        <span id="onboarding-tutorial-status" class="onboarding-status"></span>
+        <p id="onboarding-tutorial-help">6つの練習で、レスの受け止め方を試そう。成功数は問いません。</p>
+      </li>
+      <li class="onboarding-timing-step">
+        <button id="onboarding-timing" type="button" aria-describedby="onboarding-timing-status onboarding-timing-help">タイミングをチェックする</button>
+        <span id="onboarding-timing-status" class="onboarding-status"></span>
+        <p id="onboarding-timing-help">専用動画の光・音とノーツを合わせよう。ずれていなければ、そのまま保存でOK。</p>
+      </li>
     </ol>
     <p id="onboarding-storage" class="field-help">確認済みの項目は、このブラウザに保存されます。順番は自由です。</p>
     <button id="onboarding-later" class="text-button" type="button">あとで確認する</button>`;
