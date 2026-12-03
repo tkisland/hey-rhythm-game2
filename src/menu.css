@@ -45,6 +45,7 @@
 .empty-library { padding:40px 16px; text-align:center; color:var(--muted); border:1px dashed var(--border); border-radius:12px; }
 @media(max-width:480px) { .song-card { grid-template-columns:108px minmax(0,1fr); } .song-name { font-size:16px; } .song-actions > * { font-size:10px; } }
 .song-unavailable { padding:12px; color:var(--muted); font-size:12px; }
+.song-rating { display:inline-block; margin-inline-start:.65em; color:var(--yellow); white-space:nowrap; }
 
 @media(max-width:360px) {
   .menu-page .header { flex-wrap:wrap; height:auto; row-gap:8px; }

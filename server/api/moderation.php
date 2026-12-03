@@ -12,8 +12,19 @@ try{
     $catalog=rh_catalog();$db=rh_db($config);
     rh_rate_limit($db,$config,'admin-auth',max(1,min(300,(int)($config['admin_limit_per_minute'] ?? 60))));
     $uid=rm_require_admin($catalog,$token);
-    if(!rm_ready($db))rh_error(503,'moderation_setup','管理機能の追加SQLを実行してください。');
-    $result=match($data['action'] ?? ''){'list'=>rm_list($db,$catalog,$data),'history'=>rm_history($db,$data),'hide'=>rm_change($db,$uid,$data,true),'restore'=>rm_change($db,$uid,$data,false),default=>throw new RankingError(400,'invalid_action','操作を確認してください。')};
+    $action=$data['action'] ?? '';
+    if(in_array($action,['difficulty','difficulty-publication'],true)){
+        require_once __DIR__.'/difficulty-core.php';
+        try{
+            $result=$action==='difficulty'?rd_admin($db,$config,$catalog,$data):rd_set_publication($db,$data);
+        }catch(PDOException $error){
+            if($error->getCode()==='42S02')rh_error(503,'difficulty_setup','実測難度の追加SQLを実行してください。');
+            throw $error;
+        }
+    }else{
+        if(!rm_ready($db))rh_error(503,'moderation_setup','管理機能の追加SQLを実行してください。');
+        $result=match($action){'list'=>rm_list($db,$catalog,$data),'history'=>rm_history($db,$data),'hide'=>rm_change($db,$uid,$data,true),'restore'=>rm_change($db,$uid,$data,false),default=>throw new RankingError(400,'invalid_action','操作を確認してください。')};
+    }
     echo json_encode(['ok'=>true]+$result,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
 }catch(RankingError $error){http_response_code($error->httpStatus);echo json_encode(['ok'=>false,'code'=>$error->errorCode,'message'=>$error->getMessage()],JSON_UNESCAPED_UNICODE);}
 catch(Throwable $error){error_log('Rhythm moderation: '.$error->getMessage());http_response_code(503);echo json_encode(['ok'=>false,'code'=>'admin_unavailable','message'=>'管理機能を利用できません。少し待って再試行してください。'],JSON_UNESCAPED_UNICODE);}

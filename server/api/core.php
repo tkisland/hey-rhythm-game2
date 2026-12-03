@@ -12,7 +12,9 @@ function rh_config_path(): ?string {
     if (preg_match('~^(/home/[^/]+)/~',__DIR__,$match)) $home=$match[1];
     $path=getenv('RHYTHM_CONFIG_PATH') ?: ($home ? $home.'/rhythm-private/config.php' : '');
     if (!$path || !is_file($path)) return null;
-    $real=realpath($path);$root=realpath($_SERVER['DOCUMENT_ROOT'] ?? '');
+    $real=realpath($path);
+    $documentRoot=$_SERVER['DOCUMENT_ROOT'] ?? '';
+    $root=$documentRoot!=='' ? realpath($documentRoot) : false;
     if (!$real || preg_match('~^/home/[^/]+/www(?:/|$)~',$real) || ($root && ($real===$root || str_starts_with($real,$root.DIRECTORY_SEPARATOR)))) return null;
     return $real;
 }
@@ -261,7 +263,7 @@ function rh_has_shared_results(PDO $db): bool {
     return (bool)$db->query("SHOW TABLES LIKE 'rhythm_shared_results'")->fetchColumn();
 }
 /** Caller holds a transaction; bind completed results to one play, independently of its name. */
-function rh_validated_play(PDO $db,array $data): array {
+function rh_validated_play(PDO $db,array $data,bool $publicResult=true): array {
     $token=$data['token'] ?? null;
     if(!is_string($token)||!preg_match('/^[a-f0-9]{64}$/D',$token))rh_error(400,'invalid_token','このプレイの登録情報を確認できません。');
     $tokenHash=hash('sha256',$token);
@@ -273,7 +275,7 @@ function rh_validated_play(PDO $db,array $data): array {
     if (time()-(int)$session['issued_at']<(int)$board['minimum_seconds']) rh_error(422,'too_early','プレイ時間を確認できません。最後までプレイしてから登録してください。');
     $result=rh_calculate($board['chart_json'],$data['results'] ?? null);
     if (($data['score'] ?? null)!==$result['score'] || ($data['maxCombo'] ?? null)!==$result['maxCombo']) rh_error(422,'score_mismatch','判定結果と点数が一致しません。');
-    if(rh_is_hidden($db,$tokenHash))rh_error(409,'entry_hidden','この記録は公開されていません。');
+    if($publicResult && rh_is_hidden($db,$tokenHash))rh_error(409,'entry_hidden','この記録は公開されていません。');
     $ordered=array_map(static fn($r)=>['id'=>$r['id'],'judgement'=>$r['judgement']],$data['results']);usort($ordered,static fn($a,$b)=>$a['id']<=>$b['id']);
     $fingerprint=hash('sha256',json_encode($ordered,JSON_THROW_ON_ERROR));
     $shared=null;
@@ -281,14 +283,29 @@ function rh_validated_play(PDO $db,array $data): array {
         $query=$db->prepare('SELECT * FROM rhythm_shared_results WHERE token_hash=?');$query->execute([$tokenHash]);$shared=$query->fetch();
     }
     if($shared && !hash_equals($shared['result_hash'],$fingerprint))rh_error(409,'result_changed','このプレイの結果はすでに確定しています。');
+    if($publicResult)rh_match_statistics($db,$tokenHash,$fingerprint);
     return [$tokenHash,$session,$board,$result,$fingerprint,$shared];
+}
+function rh_match_statistics(PDO $db,string $tokenHash,string $fingerprint): void {
+    try{
+        $query=$db->prepare('SELECT result_hash FROM rhythm_play_statistics WHERE token_hash=?');
+        $query->execute([$tokenHash]);$stored=$query->fetchColumn();
+    }catch(PDOException $error){
+        // Ranking and sharing remain usable before the migration or if statistics is unavailable.
+        if($error->getCode()!=='42S02')error_log('Rhythm statistics result could not be read');
+        return;
+    }
+    if($stored!==false && !hash_equals($stored,$fingerprint))rh_error(409,'result_changed','このプレイの結果はすでに確定しています。');
+}
+function rh_match_ranked_play(PDO $db,string $tokenHash,array $results): void {
+    $query=$db->prepare('SELECT name,submission_hash FROM rhythm_entries WHERE token_hash=?');$query->execute([$tokenHash]);$entry=$query->fetch();
+    if($entry && !hash_equals($entry['submission_hash'],hash('sha256',json_encode([$entry['name'],$results],JSON_THROW_ON_ERROR))))rh_error(409,'result_changed','このプレイの結果はすでに確定しています。');
 }
 function rh_share(PDO $db,array $catalog,array $data): array {
     $db->beginTransaction();
     try {
         [$tokenHash,$session,$board,$result,$fingerprint,$shared]=rh_validated_play($db,$data);
-        $query=$db->prepare('SELECT * FROM rhythm_entries WHERE token_hash=?');$query->execute([$tokenHash]);$entry=$query->fetch();
-        if($entry && !hash_equals($entry['submission_hash'],hash('sha256',json_encode([$entry['name'],$data['results']],JSON_THROW_ON_ERROR))))rh_error(409,'result_changed','このプレイの結果はすでに確定しています。');
+        rh_match_ranked_play($db,$tokenHash,$data['results']);
         if(!$shared){
             $id=bin2hex(random_bytes(16));$title=$catalog['songs'][$board['song_id']]['title'] ?? null;
             if(!is_string($title))throw new RuntimeException('Share song title is missing');

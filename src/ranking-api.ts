@@ -24,11 +24,19 @@ export async function chartHash(json:string):Promise<string> {
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(json));
   return [...new Uint8Array(digest)].map(value=>value.toString(16).padStart(2,'0')).join('');
 }
-export async function rankingEnabled():Promise<boolean> {return import.meta.env.MODE!=='pages' && (await request('status')).enabled===true;}
+export async function rankingStatus():Promise<{enabled:boolean;statisticsEnabled:boolean}> {
+  if(import.meta.env.MODE==='pages')return {enabled:false,statisticsEnabled:false};
+  const status=await request('status');
+  return {enabled:status.enabled===true,statisticsEnabled:status.statisticsEnabled===true};
+}
+export async function rankingEnabled():Promise<boolean> {return (await rankingStatus()).enabled;}
 export async function startRanking(board:RankingBoard):Promise<string> {return (await request('start',{...board},true)).token;}
 export async function loadRanking(board:RankingBoard):Promise<RankingEntry[]> {return (await request('leaderboard',{...board})).entries;}
 export async function submitRanking(token:string,name:string,result:RankingResult):Promise<{entry:RankingEntry;rank:number}> {
   return request('submit',{token,name,...result},true);
+}
+export async function submitPlayStatistics(token:string,result:RankingResult,anonymousId:string|null):Promise<void> {
+  await request('statistics',{token,...result,anonymousId},true);
 }
 export async function createSharedResult(token:string,result:RankingResult):Promise<string> {
   const response=await request('share',{token,...result},true);

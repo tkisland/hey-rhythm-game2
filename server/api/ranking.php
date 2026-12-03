@@ -6,18 +6,24 @@ header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 try {
     $action=$_GET['action'] ?? '';$method=$_SERVER['REQUEST_METHOD'] ?? 'GET';
-    if (!in_array($action,['status','start','submit','share','leaderboard'],true)) rh_error(404,'not_found','ランキングの操作が見つかりません。');
-    $post=in_array($action,['start','submit','share'],true);
+    if (!in_array($action,['status','start','submit','share','leaderboard','statistics'],true)) rh_error(404,'not_found','ランキングの操作が見つかりません。');
+    $post=in_array($action,['start','submit','share','statistics'],true);
     if ($method!==($post ? 'POST' : 'GET')) rh_error(405,'method','この操作方法は利用できません。');
     $config=rh_config();
     if ($action==='status') {
         $enabled=false;
         if ($config) { try { rh_db($config);rh_catalog();$enabled=true; } catch (Throwable $error) { error_log('Rhythm ranking: '.$error->getMessage()); } }
-        echo json_encode(['ok'=>true,'enabled'=>$enabled]);exit;
+        echo json_encode(['ok'=>true,'enabled'=>$enabled,'statisticsEnabled'=>$enabled && ($config['statistics_enabled'] ?? false)===true]);exit;
     }
     if (!$config) rh_error(503,'not_configured','ランキングは準備中です。');
     if ($post && ($_SERVER['HTTP_ORIGIN'] ?? '')!==($config['allowed_origin'] ?? 'https://hey.jpn.org')) rh_error(403,'origin','このサイトから登録してください。');
-    $db=rh_db($config);$catalog=rh_catalog();
+    $db=rh_db($config);
+    if($action==='statistics'){
+        require_once __DIR__.'/difficulty-core.php';
+        echo json_encode(['ok'=>true]+rd_record($db,$config,rh_input()),JSON_THROW_ON_ERROR);
+        exit;
+    }
+    $catalog=rh_catalog();
     if ($action==='start') $result=rh_start($db,$config,$catalog,rh_input());
     elseif ($action==='share') {
         if(!rh_has_shared_results($db))rh_error(503,'share_setup','共有機能を準備中です。');

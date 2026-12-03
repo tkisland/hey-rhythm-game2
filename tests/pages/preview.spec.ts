@@ -36,7 +36,7 @@ test('plays every bundled song beneath the Pages path without PHP requests',asyn
   }
   await page.goto('./rankings.html');await expect(page.locator('#ranking-page-status')).toContainText('テスト環境ではランキングを利用できません');
   expect(backend).toEqual([]);expect(errors).toEqual([]);
-  for(const file of ['api/ranking.php','share.php','api/catalog.json','.vite/manifest.json'])expect((await request.get(file)).status()).toBe(404);
+  for(const file of ['api/ranking.php','api/difficulty.php','share.php','api/catalog.json','.vite/manifest.json'])expect((await request.get(file)).status()).toBe(404);
   const html=await (await request.get('./')).text();expect(html).toContain('noindex, nofollow');
 });
 

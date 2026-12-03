@@ -4,6 +4,7 @@ import './moderation.css';
 import {loginWithGoogle,logout,requireCloudAdmin,watchAdminAccess} from './cloud-auth';
 import {SONGS} from './songs';
 import {DIFFICULTIES} from './difficulties';
+import {mountDifficultyAdmin} from './difficulty-admin';
 
 interface Entry {id:string;name:string;score:number;maxCombo:number;createdAt:number;hidden:boolean;revision:number;reason:string;actorUid:string;updatedAt:number;rulesVersion:number;chartHash:string}
 interface History {hidden:boolean;revision:number;reason:string;actorUid:string;createdAt:number}
@@ -57,7 +58,8 @@ async function load():Promise<void>{
     status.textContent=data.entries.length?`${data.entries.length}件を表示しています。`:'記録はありません。';
   }catch(error){if(allowed&&access===generation&&current===pageGeneration)status.textContent=error instanceof Error?error.message:'取得できません。';}
 }
-const reset=()=>{cursors=[null];void load();};
+const difficultyAdmin=mountDifficultyAdmin(request,song,level,signal);
+const reset=()=>{cursors=[null];void load();void difficultyAdmin.load();};
 song.addEventListener('change',reset,{signal});level.addEventListener('change',reset,{signal});el('moderation-refresh').addEventListener('click',reset,{signal});
 el('moderation-next').addEventListener('click',()=>{if(next){cursors.push(next);void load();}},{signal});
 el('moderation-previous').addEventListener('click',()=>{if(cursors.length>1){cursors.pop();void load();}},{signal});
@@ -65,6 +67,7 @@ el('google-login').addEventListener('click',()=>{void loginWithGoogle().catch(er
 el('moderation-logout').addEventListener('click',()=>{void logout().catch(()=>{el('login-status').textContent='ログアウトできませんでした。再試行してください。';});},{signal});
 const stop=watchAdminAccess(state=>{
   rowsController.abort();generation++;allowed=state.phase==='allowed';panel.hidden=!allowed;list.replaceChildren();
+  difficultyAdmin.setAccess(allowed);
   el('moderation-account').textContent=state.user?.email ?? '';
   el('moderation-logout').hidden=!state.user;el('google-login').hidden=allowed;
   el('login-status').textContent=allowed?'管理者権限を確認しました。':state.phase==='checking'?'管理者権限を確認しています…':state.phase==='denied'?'このアカウントには管理者権限がありません。':'管理者としてGoogleでログインしてください。';

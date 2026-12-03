@@ -101,3 +101,87 @@ test('a delayed share response cannot replace the next play result',async({page}
   await page.clock.fastForward(220000);await page.clock.runFor(1700);
   await expect.poll(()=>page.locator('#result-share').getAttribute('href')).toContain('id%3D'+'e'.repeat(32));
 });
+
+test('collects a zero-score finish without registration and tolerates unavailable storage and an API error',async({page})=>{
+  await page.route('**/api/ranking.php?action=status',route=>route.fulfill({json:{ok:true,enabled:true,statisticsEnabled:true}}));
+  const plays:{token:string;anonymousId:string|null;score:number}[]=[];
+  await page.route('**/api/ranking.php?action=start',route=>route.fulfill({json:{ok:true,token:(plays.length+1).toString().repeat(64)}}));
+  await page.route('**/api/ranking.php?action=statistics',route=>{
+    plays.push(route.request().postDataJSON());
+    return route.fulfill({status:503,json:{ok:false,code:'unavailable'}});
+  });
+  let registered=false;
+  await page.route('**/api/ranking.php?action=submit',route=>{
+    registered=true;
+    return route.fulfill({json:{ok:true,entry:{id:'1',name:'TEST',score:0,maxCombo:0,createdAt:1},rank:1}});
+  });
+  await begin(page);
+  await page.clock.fastForward(220000);
+  await page.clock.runFor(1700);
+  await expect.poll(()=>plays.length).toBe(1);
+  expect(plays[0].score).toBe(0);
+  expect(plays[0].anonymousId).toMatch(/^[a-f0-9]{32}$/);
+  expect(registered).toBe(false);
+  await expect(page.locator('#ranking-name-open')).toBeVisible();
+  await expect(page.locator('#result-share')).toHaveAttribute('href',/id%3D/);
+
+  await replay(page);
+  await page.clock.fastForward(220000);
+  await page.clock.runFor(1700);
+  await expect.poll(()=>plays.length).toBe(2);
+  expect(plays[1].anonymousId).toBe(plays[0].anonymousId);
+  expect(plays[1].token).not.toBe(plays[0].token);
+
+  await page.evaluate(()=>{
+    const get=Storage.prototype.getItem;
+    Storage.prototype.getItem=function(key){
+      if(key==='hey-rhythm-anonymous-play-v1')throw new DOMException('Blocked','SecurityError');
+      return get.call(this,key);
+    };
+  });
+  await replay(page);
+  await page.clock.fastForward(220000);
+  await page.clock.runFor(1700);
+  await expect.poll(()=>plays.length).toBe(3);
+  expect(plays[2].anonymousId).toBeNull();
+  await expect(page.locator('#result-share')).toHaveAttribute('href',/id%3D/);
+  await page.locator('#ranking-name-open').click();
+  await page.keyboard.type('test');
+  await page.locator('#ranking-submit').click();
+  await expect(page.locator('#ranking-status')).toContainText('TEST で登録しました！');
+});
+
+test('does not send statistics for a prematurely ended, seeked or speed-modified play',async({page})=>{
+  await page.route('**/api/ranking.php?action=status',route=>route.fulfill({json:{ok:true,enabled:true,statisticsEnabled:true}}));
+  let plays=0;
+  await page.route('**/api/ranking.php?action=statistics',route=>{
+    plays++;
+    return route.fulfill({json:{ok:true,collected:true}});
+  });
+  await begin(page);
+  await page.clock.runFor(8000);
+  await page.evaluate(()=>(window as any).testVideo.setState(0));
+  await page.clock.runFor(1700);
+  await expect(page.locator('#result')).toBeVisible();
+  // This fallback still produces a shareable result, with collection suppressed.
+  await expect(page.locator('#result-share')).toHaveAttribute('href',/id%3D/);
+  expect(plays).toBe(0);
+
+  await replay(page);
+  await page.clock.runFor(8000);
+  await page.evaluate(()=>(window as any).testVideo.seekTo(100));
+  await page.clock.runFor(100);
+  await page.clock.fastForward(150000);
+  await page.clock.runFor(1700);
+  await expect(page.locator('#ranking-status')).toContainText('シーク');
+  expect(plays).toBe(0);
+
+  await replay(page);
+  await page.evaluate(()=>(window as any).testVideo.setPlaybackRate(.75));
+  await page.clock.runFor(100);
+  await page.evaluate(()=>(window as any).testVideo.setPlaybackRate(1));
+  await page.clock.fastForward(220000);
+  await page.clock.runFor(1700);
+  await expect(page.locator('#ranking-status')).toContainText('再生速度');
+  expect(plays).toBe(0);
+});

@@ -16,5 +16,12 @@ return [
     // Optional: global cache-miss generation budget and PNG cache size (bytes).
     // 'share_generations_per_minute' => 30,
     // 'share_cache_max_bytes' => 134217728,
+    // Apply 004-play-statistics.sql before enabling collection.
+    'statistics_enabled' => false,
+    // Provisional minimum sample size and retention settings.
+    // 'statistics_min_plays' => 100,
+    // 'statistics_min_anonymous' => 30,
+    // 'statistics_window_days' => 90,
+    // 'statistics_retention_days' => 365,
     'allowed_origin' => 'https://hey.jpn.org',
 ];

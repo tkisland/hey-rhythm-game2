@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {prepareAdminAuth} from './lib/admin-auth-fixture.mjs';
 import {testModeration} from './lib/test-moderation-contract.mjs';
+import {testDifficulty} from './lib/test-difficulty-contract.mjs';
 import {testSharedResults} from './lib/test-share-contract.mjs';
 import {execFileSync} from 'node:child_process';
 import {createHash,randomUUID} from 'node:crypto';
@@ -24,7 +25,7 @@ const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 let checks=0;
 async function api(action,data={},expected=200,origin='http://127.0.0.1:4194'){
   const url=new URL(base);url.searchParams.set('action',action);
-  const post=['start','submit','share'].includes(action);
+  const post=['start','submit','share','statistics'].includes(action);
   if(!post)for(const [key,value] of Object.entries(data))url.searchParams.set(key,value);
   const response=await fetch(url,{...(post?{method:'POST',headers:{'content-type':'application/json',origin},body:JSON.stringify(data)}:{})});
   const body=await response.json();assert.equal(response.status,expected,JSON.stringify(body));checks++;return body;
@@ -44,8 +45,9 @@ try {
     try{sql('SELECT 1;');ready=true;break;}catch{await pause(1000);}
   }
   assert.ok(ready,'MySQL did not become ready');sql(readFileSync('server/setup/schema.sql','utf8'));sql(readFileSync('server/setup/002-share-results.sql','utf8'));sql(readFileSync('server/setup/003-ranking-moderation.sql','utf8'));
+  sql(readFileSync('server/setup/004-play-statistics.sql','utf8'));
   writeFileSync(join(temporary,'config.php'),`<?php return ['db_host'=>'db','db_name'=>'rhythm','db_user'=>'rhythm','db_password'=>'rhythm_test_pass','allowed_origin'=>'http://127.0.0.1:4194','share_cache_max_bytes'=>2097152,'start_limit_per_minute'=>30];`);
-  docker(['create','--name',php,'--network',network,'-p','127.0.0.1:4194:8080','-e','RHYTHM_CONFIG_PATH=/private/config.php','hey-rhythm-ranking-test','php','-d','openssl.cafile=/private/auth-fixture/ca.pem','-S','0.0.0.0:8080','-t','/app']);
+  docker(['create','--name',php,'--network',network,'-p','127.0.0.1:4194:8080','-e','RHYTHM_CONFIG_PATH=/private/config.php','hey-rhythm-ranking-test','php','-d','opcache.enable=0','-d','openssl.cafile=/private/auth-fixture/ca.pem','-S','0.0.0.0:8080','-t','/app']);
   docker(['cp','dist',`${php}:/app/rhythm`]);docker(['cp',temporary,`${php}:/private`]);
   const catalog=JSON.parse(readFileSync('dist/api/catalog.json','utf8'));
   const shippedSongIds=Object.keys(catalog.songs);
@@ -264,6 +266,7 @@ try {
   await testSharedResults({api,docker,sql,start,perfect,miss,board:{...board,difficulty:'hard'},php});
   sql('TRUNCATE TABLE rhythm_rate_limits;');
   await testModeration({api,docker,sql,start,perfect,board:{...board,difficulty:'hard'},php,catalog,putCatalog,auth});
+  await testDifficulty({api,docker,sql,start,perfect,miss,board:{...board,difficulty:'hard'},php,catalog,putCatalog,auth});
   const expired=await start();sql(`UPDATE rhythm_sessions SET expires_at=1 WHERE token_hash='${hash(expired)}';`);
   await api('submit',{token:expired,name:'ABCDE',...perfect},410);
   sql('TRUNCATE TABLE rhythm_rate_limits;');

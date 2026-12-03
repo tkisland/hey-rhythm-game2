@@ -16,6 +16,7 @@ import {loadOnboarding,updateOnboarding} from './onboarding-state';
 import { mountMenuSettings } from './menu-settings';
 import {DIFFICULTIES,DEFAULT_DIFFICULTY,findDifficulty} from './difficulties';
 import type {Difficulty} from './difficulties';
+import {loadDifficultyRatings,ratingText} from './difficulty-ratings';
 
 const list = document.getElementById('song-list')!;
 const search = document.getElementById('song-search') as HTMLInputElement;
@@ -37,6 +38,7 @@ const disposeOnboarding = __ADMIN__ ? () => {} : mountOnboarding({
   timing() { menuSettings.openTiming(); },
 });
 const selected = new Map<string,Difficulty>();
+let difficultyRatings = new Map<string,number>();
 const savedChart = (song: Song,difficulty:Difficulty) => loadChart(songStorageKey(EDITOR_KEY, song,difficulty), true, song) ?? loadChart(songStorageKey(CUSTOM_CHART_KEY, song,difficulty), true, song);
 function node<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = ''): HTMLElementTagNameMap[K] {
   const element = document.createElement(tag); element.className = className; element.textContent = text; return element;
@@ -79,7 +81,14 @@ function render(): void {
     const body = node('div', 'song-card-body');
     body.append(node('h2', 'song-name', song.title));
     if (song.artist !== 'Hey!Mommy!') body.append(node('p', 'song-artist', song.artist));
-    body.append(node('p', 'song-meta', bundled ? `${__ADMIN__ ? `${(song.charts?.[difficulty] ?? song.chartId)?.toUpperCase()} · ` : ''}${tempoLabel(bundled)} BPM · ${playableNotes(bundled.notes).length} NOTES` : __ADMIN__ ? `練習譜面 ${song.bpm} BPM` : '譜面の準備中'));
+    const meta = node('p', 'song-meta', bundled ? `${__ADMIN__ ? `${(song.charts?.[difficulty] ?? song.chartId)?.toUpperCase()} · ` : ''}${tempoLabel(bundled)} BPM · ${playableNotes(bundled.notes).length} NOTES` : __ADMIN__ ? `練習譜面 ${song.bpm} BPM` : '譜面の準備中');
+    body.append(meta);
+    if(!__ADMIN__ && bundled) {
+      const key = `${song.id}/${difficulty}`;
+      meta.dataset.ratingKey = key;
+      const stars = difficultyRatings.get(key);
+      if(stars!==undefined)meta.append(node('span','song-rating',ratingText(stars)));
+    }
     if (__ADMIN__) body.append(node('p', 'saved-summary', saved ? `保存譜面あり · ${playableNotes(saved.notes).length} NOTES` : '管理者の下書きはまだありません。編集から作成できます。'));
     const actions = node('div', 'song-actions');
     if (!__ADMIN__) actions.classList.add('player-actions');
@@ -191,6 +200,23 @@ sortSelect.addEventListener('change', () => {
   if (isSongSort(sortSelect.value)) { sort = sortSelect.value; saveSongSort(sort); render(); }
 }, {signal:listeners.signal});
 search.addEventListener('input', render, { signal: listeners.signal });
-window.addEventListener('pageshow', render, { signal: listeners.signal });
+let ratingsRequest:AbortController|undefined;
+function refreshDifficultyRatings(): void {
+  if(__ADMIN__ || import.meta.env.MODE==='pages')return;
+  ratingsRequest?.abort();
+  const controller=ratingsRequest=new AbortController();
+  difficultyRatings.clear();
+  list.querySelectorAll('.song-rating').forEach(label=>label.remove());
+  void loadDifficultyRatings(controller.signal).then(ratings=>{
+    if(controller.signal.aborted)return;
+    difficultyRatings=ratings;
+    list.querySelectorAll<HTMLElement>('[data-rating-key]').forEach(meta=>{
+      const stars=ratings.get(meta.dataset.ratingKey!);
+      if(stars!==undefined)meta.append(node('span','song-rating',ratingText(stars)));
+    });
+  }).catch(()=>{/* The song list works independently of difficulty ratings. */});
+}
+window.addEventListener('pageshow', event=>{render();if(event.persisted)refreshDifficultyRatings();}, { signal: listeners.signal });
 render();
-if (import.meta.hot) import.meta.hot.dispose(() => { listeners.abort(); disposeOnboarding(); disposeTutorial(); menuSettings.destroy(); });
+refreshDifficultyRatings();
+if (import.meta.hot) import.meta.hot.dispose(() => { listeners.abort(); ratingsRequest?.abort(); disposeOnboarding(); disposeTutorial(); menuSettings.destroy(); });
