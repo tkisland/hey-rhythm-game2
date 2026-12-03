@@ -84,7 +84,16 @@ function render(): void {
     const card = node('article', 'song-card'); card.dataset.song = song.id;
     const artwork = songArt(song);
     const body = node('div', 'song-card-body');
-    body.append(node('h2', 'song-name', song.title));
+    const heading = node('h2', 'song-name', song.title);
+    if (__SONG_UNLOCKS__) {
+      const title = node('div','song-title-with-badge');
+      const badge = node('span','song-new','NEW');
+      badge.dataset.songBadge=song.id;
+      badge.title='解禁から7日間表示';
+      badge.hidden=!unlocks?.newSongIds.includes(song.id);
+      title.append(heading,badge);
+      body.append(title);
+    } else body.append(heading);
     if (song.artist !== 'Hey!Mommy!') body.append(node('p', 'song-artist', song.artist));
     const meta = node('p', 'song-meta', bundled ? `${__ADMIN__ ? `${(song.charts?.[difficulty] ?? song.chartId)?.toUpperCase()} · ` : ''}${tempoLabel(bundled)} BPM · ${playableNotes(bundled.notes).length} NOTES` : __ADMIN__ ? `練習譜面 ${song.bpm} BPM` : '譜面の準備中');
     body.append(meta);
@@ -238,13 +247,21 @@ function refreshUnlocks(): Promise<void> {
   if(unlockRequest)return unlockRequest;
   unlockRequest=loadSongUnlocks(listeners.signal).then(state=>{
     const changed=state.songIds.join()!==unlocks?.songIds.join();
+    const badgesChanged=state.newSongIds.join()!==unlocks?.newSongIds.join();
     unlocks=state;
     const {remainingPlays,nextReleaseAt}=state;
     const date=nextReleaseAt===null ? '' : new Intl.DateTimeFormat('ja-JP',{month:'long',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'Asia/Tokyo'}).format(nextReleaseAt*1000);
     const message=remainingPlays===null ? (date ? `次の曲は${date}公開予定` : '') : `次の曲まであと${remainingPlays.toLocaleString('ja-JP')}プレイ`;
     if(unlockProgress.textContent!==message)unlockProgress.textContent=message;
     unlockProgress.hidden=!message;
-    if(changed){render();refreshDifficultyRatings();}
+    if(changed){
+      render();
+      refreshDifficultyRatings();
+    }else if(badgesChanged){
+      list.querySelectorAll<HTMLElement>('[data-song-badge]').forEach(badge=>{
+        badge.hidden=!state.newSongIds.includes(badge.dataset.songBadge!);
+      });
+    }
     refreshSpotlight();
   }).catch(()=>{
     if(unlocks===null && !listeners.signal.aborted)unlockProgress.textContent='楽曲の解禁状況を確認できません。ページを再読み込みしてください。';

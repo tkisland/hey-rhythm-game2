@@ -49,6 +49,7 @@ export async function testSongUnlocks({api,docker,sql,start,perfect,board,php,ca
     assert.ok(state.songIds.includes(board.songId));
     assert.ok(state.songIds.includes(dateSong),'a release date can beat the play count');
     assert.ok(!state.songIds.includes(thresholdSong));
+    assert.deepEqual(state.newSongIds,[dateSong],'only the recently unlocked song is new');
     assert.equal((await api('start',locked,409)).code,'song_locked');
     assert.equal((await api('leaderboard',locked,409)).code,'song_locked');
     await api('statistics',{token:early,...perfect});
@@ -68,8 +69,14 @@ export async function testSongUnlocks({api,docker,sql,start,perfect,board,php,ca
     assert.equal(state.playCount,2);
     assert.equal(state.remainingPlays,null);
     assert.ok(state.songIds.includes(thresholdSong));
+    assert.ok(state.newSongIds.includes(thresholdSong),'a play-count unlock is new too');
     assert.ok((await api('start',locked)).token);
     assert.ok(Array.isArray((await api('leaderboard',locked)).entries));
+
+    sql(`UPDATE rhythm_song_unlocks SET unlocked_at=UNIX_TIMESTAMP()-7*86400 WHERE song_id='${thresholdSong}';`);
+    state=await status();
+    assert.ok(state.songIds.includes(thresholdSong),'expiry keeps the song available');
+    assert.ok(!state.newSongIds.includes(thresholdSong),'the NEW period ends after seven days');
 
     // Cleanup of difficulty observations and a subsequent schedule edit preserve progress.
     sql(`DELETE FROM rhythm_play_statistics WHERE token_hash='${hash(first)}';`);

@@ -5,6 +5,7 @@ const base='http://127.0.0.1:4182';
 const current='super-mommy-girls',next='magnet';
 const time=new Date('2027-01-14T14:59:00Z');
 const midnight=new Date('2027-01-14T15:00:00Z');
+const week=7*86400000;
 test.skip(process.env.VITE_SONG_UNLOCKS!=='true','Run with VITE_SONG_UNLOCKS=true to test a campaign build.');
 
 test.beforeEach(async({page})=>{
@@ -26,10 +27,12 @@ test('shows only available songs, updates progress and adds new releases to the 
   await page.route('**/api/song-unlocks.php',route=>route.fulfill({json:{
     ok:true,enabled:true,songIds:released?[current,next]:[current],
     dailySongIds:currentTime<midnight.getTime()?[current]:[current,next],
+    newSongIds:released && currentTime<time.getTime()+week?[next]:[],
     remainingPlays:released?null:1,nextReleaseAt:null,
   }}));
   await page.goto(base+'/');
   await expect(page.locator('.song-card')).toHaveCount(1);
+  await expect(page.locator('.song-new:visible')).toHaveCount(0);
   await expect(page.locator('#song-unlock-progress')).toHaveText('次の曲まであと1プレイ');
   await expect(page.locator('#daily-song')).toHaveAttribute('href',new RegExp(current));
   await page.getByRole('button',{name:'曲を検索'}).click();
@@ -37,7 +40,8 @@ test('shows only available songs, updates progress and adds new releases to the 
   await expect(page.locator('.song-card')).toHaveCount(0);
   released=true;
   await page.clock.fastForward(31000);
-  await expect(page.locator(`[data-song="${next}"]`)).toBeVisible();
+  const newCard=page.locator(`[data-song="${next}"]`);
+  await expect(newCard.getByText('NEW',{exact:true})).toBeVisible();
   await expect(page.locator('#song-unlock-progress')).toBeHidden();
   await expect(page.locator('#daily-song')).toHaveAttribute('href',new RegExp(current));
   currentTime=dayAfter;
@@ -45,6 +49,12 @@ test('shows only available songs, updates progress and adds new releases to the 
   const roster=[current,next];
   const day=Math.floor((dayAfter+9*3600000)/86400000);
   await expect(page.locator('#daily-song')).toHaveAttribute('href',new RegExp(roster[day%2]));
+  const play=newCard.getByRole('link',{name:'プレイ',exact:true});
+  await play.focus();
+  currentTime+=week;
+  await page.clock.fastForward(week);
+  await expect(newCard.getByText('NEW',{exact:true})).toBeHidden();
+  await expect(play).toBeFocused();
   await page.evaluate(song=>{sessionStorage.setItem('hey-rhythm-last-random-song-v1',song);},current);
   await page.reload();
   await page.locator('#random-song').click();

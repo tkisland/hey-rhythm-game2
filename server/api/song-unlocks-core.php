@@ -57,7 +57,7 @@ function ru_update(PDO $db,array $config,array $catalog,?array $completion=null)
         $total++;
     }
 
-    $pendingPlays=null;$pendingDate=null;$available=[];$daily=[];
+    $pendingPlays=null;$pendingDate=null;$available=[];$daily=[];$recent=[];
     $today=(new DateTimeImmutable('@'.$now))->setTimezone(new DateTimeZone('Asia/Tokyo'))->setTime(0,0)->getTimestamp();
     $insert=$db->prepare('INSERT INTO rhythm_song_unlocks (song_id,unlocked_at) VALUES (?,?)');
     foreach($songs as $song){
@@ -79,8 +79,9 @@ function ru_update(PDO $db,array $config,array $catalog,?array $completion=null)
         }
         $available[]=$song;
         if($at<$today)$daily[]=$song;
+        if($at>0 && $at<=$now && $now-$at<7*86400)$recent[]=$song;
     }
-    return ['songIds'=>$available,'dailySongIds'=>$daily,'playCount'=>$total,'remainingPlays'=>$pendingPlays,'nextReleaseAt'=>$pendingDate];
+    return ['songIds'=>$available,'dailySongIds'=>$daily,'newSongIds'=>$recent,'playCount'=>$total,'remainingPlays'=>$pendingPlays,'nextReleaseAt'=>$pendingDate];
 }
 
 function ru_availability(PDO $db,array $config,array $catalog): array {
