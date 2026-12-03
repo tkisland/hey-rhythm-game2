@@ -1,6 +1,7 @@
 export interface SongUnlocks {
   songIds: string[];
   dailySongIds: string[];
+  newSongIds: string[];
   remainingPlays: number | null;
   nextReleaseAt: number | null;
 }
@@ -19,5 +20,6 @@ export async function loadSongUnlocks(signal?: AbortSignal): Promise<SongUnlocks
     throw new Error('解禁状況を取得できません。');
   }
   const {songIds,dailySongIds,remainingPlays,nextReleaseAt}=data;
-  return {songIds,dailySongIds,remainingPlays,nextReleaseAt};
+  const newSongIds=validIds(data.newSongIds)?data.newSongIds:[];
+  return {songIds,dailySongIds,newSongIds,remainingPlays,nextReleaseAt};
 }
