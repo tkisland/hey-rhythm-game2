@@ -90,11 +90,16 @@ export async function testDifficulty({api,docker,sql,start,perfect,miss,board,ph
     assert.equal(Number(sql('SELECT COUNT(*) FROM rhythm_play_statistics;').split('\n')[1]),4);
     sql(`DELETE FROM rhythm_sessions WHERE token_hash='${hash(token)}';`);
     assert.equal(Number(sql('SELECT COUNT(*) FROM rhythm_play_statistics;').split('\n')[1]),4);
-    // Bring the first board over the production defaults without adding 97 HTTP plays.
+    // Reach the production sample defaults and exercise the exact score boundary.
     const records=Array.from({length:97},(_,index)=>
       `('${hash('token'+index)}','${boardId}','${hash('identity'+index%29)}','${hash('result'+index)}',1000000,1,0,0,0,UNIX_TIMESTAMP()-10)`);
+    const secondOnlyId=hash('second-song-qualified-only');
     records.push(`('${hash('expired')}','${boardId}',NULL,'${hash('expired-result')}',0,0,0,0,1,UNIX_TIMESTAMP()-366*86400)`);
-    records.push(`('${hash('second synthetic')}','${secondId}',NULL,'${hash('odd median')}',999999,0,0,0,1,UNIX_TIMESTAMP()-10)`);
+    records.push(`('${hash('below cutoff')}','${boardId}',NULL,'${hash('below cutoff result')}',99999,0,0,0,1,UNIX_TIMESTAMP()-10)`);
+    records.push(`('${hash('at cutoff')}','${boardId}','${secondOnlyId}','${hash('at cutoff result')}',100000,1,0,0,0,UNIX_TIMESTAMP()-10)`);
+    records.push(`('${hash('above cutoff')}','${boardId}','${hash('identity0')}','${hash('above cutoff result')}',100001,1,0,0,0,UNIX_TIMESTAMP()-10)`);
+    records.push(`('${hash('second under cutoff')}','${secondId}','${hash('identity0')}','${hash('second low result')}',100000,1,0,0,0,UNIX_TIMESTAMP()-10)`);
+    records.push(`('${hash('second synthetic')}','${secondId}','${secondOnlyId}','${hash('odd median')}',999999,0,0,0,1,UNIX_TIMESTAMP()-10)`);
     sql(`INSERT INTO rhythm_play_statistics VALUES ${records.join(',')}; UPDATE rhythm_play_statistics SET completed_at=completed_at-10;`);
     for(let i=0;i<2;i++)aggregate();
     const [snapshot]=(await stats()).boards;
@@ -105,12 +110,16 @@ export async function testDifficulty({api,docker,sql,start,perfect,miss,board,ph
     assert.equal(snapshot.medianBaseScore,1_000_000);
     assert.equal(snapshot.reached90,99);
     assert.equal(snapshot.reached95,99);
-    assert.deepEqual(snapshot.distribution,[1,0,0,0,0,0,0,0,0,0,99]);
+    assert.deepEqual(snapshot.distribution,[0,1,0,0,0,0,0,0,0,0,99]);
+    assert.equal(snapshot.aggregationVersion,2);
     assert.equal(snapshot.sampleReady,true);
     assert.equal(snapshot.candidateStarsX2,null);
     assert.equal(snapshot.ratingMethodVersion,null);
     assert.equal(snapshot.publishable,false);
-    assert.equal((await mod({...dashboard,songId:secondBoard.songId})).boards[0].medianBaseScore,999999.5);
+    const [secondSnapshot]=(await mod({...dashboard,songId:secondBoard.songId})).boards;
+    assert.equal(secondSnapshot.medianBaseScore,999999.5);
+    assert.equal(secondSnapshot.crossSongCount,1);
+    assert.equal(Number(sql(`SELECT COUNT(*) FROM rhythm_play_statistics WHERE board_id='${boardId}' AND base_score<=100000;`).split('\n')[1]),3);
     assert.equal(Number(sql(`SELECT COUNT(*) FROM rhythm_play_statistics WHERE token_hash='${hash('expired')}';`).split('\n')[1]),0);
     assert.deepEqual(await ratings(),absent);
 
@@ -131,7 +140,7 @@ export async function testDifficulty({api,docker,sql,start,perfect,miss,board,ph
     assert.deepEqual(await ratings(),absent);
     assert.equal((await api('statistics',{token:await start(board),anonymousId,...perfect})).collected,true);
     assert.equal((await stats()).boards[0].candidateStarsX2,7,'switching off keeps the snapshot');
-    assert.equal(Number(sql(`SELECT COUNT(*) FROM rhythm_play_statistics WHERE board_id='${boardId}';`).split('\n')[1]),101);
+    assert.equal(Number(sql(`SELECT COUNT(*) FROM rhythm_play_statistics WHERE board_id='${boardId}';`).split('\n')[1]),104);
     sql('RENAME TABLE rhythm_play_statistics TO rhythm_play_statistics_unavailable;');
     try{
       const unaffected=await start(board);
@@ -139,7 +148,7 @@ export async function testDifficulty({api,docker,sql,start,perfect,miss,board,ph
       await api('submit',{token:unaffected,name:'OKAY',...perfect});
       await api('share',{token:unaffected,...perfect});
     }finally{sql('RENAME TABLE rhythm_play_statistics_unavailable TO rhythm_play_statistics;');}
-    console.log('Difficulty: verified completion, zero scores, HMAC, cross-song counts, retention, idempotence, permissions and publication OFF/ON/OFF passed.');
+    console.log('Difficulty: verified completion, inclusive score cutoff, raw score retention, HMAC, cross-song counts, idempotence, permissions and publication OFF/ON/OFF passed.');
   }finally{
     await config(false);
     delete catalog.songs[secondBoard.songId];
