@@ -49,6 +49,17 @@
 @media(max-width:480px) { .song-card { grid-template-columns:108px minmax(0,1fr); } .song-name { font-size:16px; } .song-actions > * { font-size:10px; } }
 .song-unavailable { padding:12px; color:var(--muted); font-size:12px; }
 .song-unlock-progress { margin:0 0 12px; padding:8px 10px; border-inline-start:2px solid var(--yellow); background:var(--surface-inset); color:var(--yellow); font-size:12px; }
+.song-unlock-celebration { position:relative; display:flex; align-items:start; justify-content:space-between; gap:10px; margin-bottom:12px; padding:12px; border:1px solid var(--border); border-radius:8px; overflow:hidden; background:var(--surface); }
+.song-unlock-celebration::before { content:""; position:absolute; top:0; inset-inline:0; height:3px; background:linear-gradient(90deg,var(--pink) 0 16.7%,var(--lime) 16.7% 33.3%,var(--white) 33.3% 50%,var(--red) 50% 66.7%,var(--purple) 66.7% 83.3%,var(--yellow) 83.3% 100%); transform-origin:left; }
+.song-unlock-celebration-content { min-width:0; flex:1; }
+.song-unlock-celebration-title { margin:0 0 2px; color:var(--pink); font-size:13px; font-weight:700; }
+.song-unlock-links { margin:0; padding:0; list-style:none; }
+.song-unlock-links a { display:inline-flex; align-items:center; min-height:44px; color:var(--text); font-size:15px; font-weight:700; text-underline-offset:4px; overflow-wrap:anywhere; }
+.song-unlock-dismiss { min-height:44px; padding:0 10px; border:1px solid var(--border); border-radius:6px; background:var(--surface-inset); color:var(--muted); font-size:12px; }
+@media(prefers-reduced-motion:no-preference) {
+  .song-unlock-celebration::before { animation:song-unlock-lights .7s ease-out both; }
+}
+@keyframes song-unlock-lights { from { transform:scaleX(.1); } to { transform:scaleX(1); } }
 .song-rating { display:inline-block; margin-inline-start:.65em; color:var(--yellow); white-space:nowrap; }
 
 @media(max-width:360px) {

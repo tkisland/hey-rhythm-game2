@@ -22,6 +22,7 @@ test('shows only available songs, updates progress and adds new releases to the 
   let released=false;
   const dayAfter=Date.parse('2027-01-15T12:00:00+09:00');
   let currentTime=time.getTime();
+  await page.emulateMedia({reducedMotion:'no-preference'});
   await installVideoTestClock(page,time);
   await page.clock.pauseAt(new Date(time.getTime()+1000));
   await page.route('**/api/song-unlocks.php',route=>route.fulfill({json:{
@@ -33,7 +34,9 @@ test('shows only available songs, updates progress and adds new releases to the 
   await page.goto(base+'/');
   await expect(page.locator('.song-card')).toHaveCount(1);
   await expect(page.locator('.song-new:visible')).toHaveCount(0);
-  await expect(page.locator('#song-unlock-progress')).toHaveText('次の曲まであと1プレイ');
+  await expect(page.locator('#song-unlock-progress')).toHaveText('次の曲の解禁まで、みんなであと1プレイ');
+  const announcement=page.locator('#song-unlock-announcement');
+  await expect(announcement).toBeEmpty();
   await expect(page.locator('#daily-song')).toHaveAttribute('href',new RegExp(current));
   await page.getByRole('button',{name:'曲を検索'}).click();
   await page.locator('#song-search').fill('MAGNET');
@@ -42,10 +45,16 @@ test('shows only available songs, updates progress and adds new releases to the 
   await page.clock.fastForward(31000);
   const newCard=page.locator(`[data-song="${next}"]`);
   await expect(newCard.getByText('NEW',{exact:true})).toBeVisible();
+  await expect(announcement.getByText('新曲解禁！')).toBeVisible();
+  await expect(announcement.getByRole('link',{name:'MAGNET'})).toHaveAttribute('href',/game\.html\?song=magnet/);
+  expect(await announcement.locator('.song-unlock-celebration').evaluate(panel=>getComputedStyle(panel,'::before').animationName)).toBe('song-unlock-lights');
+  await announcement.getByRole('button',{name:'閉じる'}).click();
+  await expect(page.locator('#song-search-toggle')).toBeFocused();
   await expect(page.locator('#song-unlock-progress')).toBeHidden();
   await expect(page.locator('#daily-song')).toHaveAttribute('href',new RegExp(current));
   currentTime=dayAfter;
   await page.clock.fastForward(dayAfter-time.getTime()-32000);
+  await expect(announcement).toBeEmpty();
   const roster=[current,next];
   const day=Math.floor((dayAfter+9*3600000)/86400000);
   await expect(page.locator('#daily-song')).toHaveAttribute('href',new RegExp(roster[day%2]));
@@ -57,8 +66,34 @@ test('shows only available songs, updates progress and adds new releases to the 
   await expect(play).toBeFocused();
   await page.evaluate(song=>{sessionStorage.setItem('hey-rhythm-last-random-song-v1',song);},current);
   await page.reload();
+  await expect(announcement).toBeEmpty();
   await page.locator('#random-song').click();
   await expect(page).toHaveURL(new RegExp(`game.html\\?song=${next}`));
+});
+
+test('announces unlocks discovered on return once and supports reduced motion',async({page})=>{
+  const earlier='look',second='baby-baby-baby';
+  let released=false;
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.route('**/api/song-unlocks.php',route=>route.fulfill({json:{
+    ok:true,enabled:true,songIds:released?[current,earlier,second,next]:[current,earlier],
+    dailySongIds:[current],newSongIds:released?[earlier,second,next]:[earlier],
+    remainingPlays:released?null:2,nextReleaseAt:null,
+  }}));
+  await page.goto(base+'/');
+  const announcement=page.locator('#song-unlock-announcement');
+  await expect(page.locator(`[data-song="${earlier}"] .song-new`)).toBeVisible();
+  await expect(announcement).toBeEmpty();
+  released=true;
+  await page.reload();
+  await expect(announcement.getByRole('link')).toHaveCount(2);
+  await expect(announcement.getByRole('link',{name:'BABY BABY BABY'})).toHaveAttribute('href',/song=baby-baby-baby/);
+  await expect(announcement.getByRole('link',{name:'MAGNET'})).toBeVisible();
+  await expect(announcement.getByRole('link',{name:'LOOK!!'})).toHaveCount(0);
+  expect(await announcement.locator('.song-unlock-celebration').evaluate(panel=>getComputedStyle(panel,'::before').animationName)).toBe('none');
+  await page.reload();
+  await expect(page.locator(`[data-song="${next}"] .song-new`)).toBeVisible();
+  await expect(announcement).toBeEmpty();
 });
 
 test('blocks direct play or demonstration and omits the locked song from rankings',async({page})=>{

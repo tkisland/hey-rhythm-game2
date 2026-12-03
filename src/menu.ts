@@ -17,7 +17,7 @@ import { mountMenuSettings } from './menu-settings';
 import {DIFFICULTIES,DEFAULT_DIFFICULTY,findDifficulty} from './difficulties';
 import type {Difficulty} from './difficulties';
 import {loadDifficultyRatings,ratingText} from './difficulty-ratings';
-import {loadSongUnlocks} from './song-unlocks';
+import {detectNewSongUnlocks,loadSongUnlocks} from './song-unlocks';
 import type {SongUnlocks} from './song-unlocks';
 
 const list = document.getElementById('song-list')!;
@@ -243,15 +243,40 @@ function refreshDifficultyRatings(): void {
 }
 let unlockRequest: Promise<void> | null = null;
 const unlockProgress=document.getElementById('song-unlock-progress')!;
+const unlockAnnouncement=document.getElementById('song-unlock-announcement')!;
+function announceSongUnlocks(ids:string[]): void {
+  const songs=SONGS.filter(song=>ids.includes(song.id));
+  if(!songs.length)return;
+  const panel=node('div','song-unlock-celebration');
+  const content=node('div','song-unlock-celebration-content');
+  const links=node('ul','song-unlock-links');
+  for(const song of songs){
+    const item=node('li','');
+    const link=node('a','',song.title);
+    link.href=songUrl(song,'game');
+    item.append(link);links.append(item);
+  }
+  content.append(node('p','song-unlock-celebration-title','新曲解禁！'),links);
+  const close=node('button','song-unlock-dismiss','閉じる');
+  close.type='button';
+  close.addEventListener('click',()=>{
+    panel.remove();
+    searchToggle.focus({preventScroll:true});
+  });
+  panel.append(content,close);
+  unlockAnnouncement.replaceChildren(panel);
+}
 function refreshUnlocks(): Promise<void> {
   if(unlockRequest)return unlockRequest;
   unlockRequest=loadSongUnlocks(listeners.signal).then(state=>{
+    if(listeners.signal.aborted)return;
     const changed=state.songIds.join()!==unlocks?.songIds.join();
     const badgesChanged=state.newSongIds.join()!==unlocks?.newSongIds.join();
+    const newlyUnlocked=detectNewSongUnlocks(state,unlocks);
     unlocks=state;
     const {remainingPlays,nextReleaseAt}=state;
     const date=nextReleaseAt===null ? '' : new Intl.DateTimeFormat('ja-JP',{month:'long',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'Asia/Tokyo'}).format(nextReleaseAt*1000);
-    const message=remainingPlays===null ? (date ? `次の曲は${date}公開予定` : '') : `次の曲まであと${remainingPlays.toLocaleString('ja-JP')}プレイ`;
+    const message=remainingPlays===null ? (date ? `次の曲は${date}公開予定` : '') : `次の曲の解禁まで、みんなであと${remainingPlays.toLocaleString('ja-JP')}プレイ`;
     if(unlockProgress.textContent!==message)unlockProgress.textContent=message;
     unlockProgress.hidden=!message;
     if(changed){
@@ -263,6 +288,7 @@ function refreshUnlocks(): Promise<void> {
       });
     }
     refreshSpotlight();
+    if(newlyUnlocked.length)announceSongUnlocks(newlyUnlocked);
   }).catch(()=>{
     if(unlocks===null && !listeners.signal.aborted)unlockProgress.textContent='楽曲の解禁状況を確認できません。ページを再読み込みしてください。';
   }).finally(()=>{unlockRequest=null;});
