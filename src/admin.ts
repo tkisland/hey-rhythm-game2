@@ -9,11 +9,13 @@ import type { SavedTiming } from './cloud-timing';
 import { applyChartTiming, chartOrigin, chartTimingSource, NANOSECONDS, timingNanoseconds } from './chart-timing';
 import type { ChartTimingSource } from './chart-timing';
 import { bundledChart } from './bundled-charts';
-import { findSong, SONGS, songUrl } from './songs';
+import { findSong, SONGS } from './songs';
 import type { Song } from './songs';
 import { DIFFICULTIES, DEFAULT_DIFFICULTY, findDifficulty, difficultyLabel } from './difficulties';
 import type { Difficulty } from './difficulties';
 import { playableNotes } from './note-display';
+import type { Chart } from './chart';
+import type { mountAdminChartPreview } from './admin-chart-preview';
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id)! as T;
 const initialApp = el('app').outerHTML, login = el<HTMLButtonElement>('google-login');
@@ -27,6 +29,7 @@ const params = new URLSearchParams(location.search);
 let song = findSong(params.get('song')) ?? SONGS[0];
 let difficulty = findDifficulty(params.get('difficulty')) ?? DEFAULT_DIFFICULTY;
 let user: User | null = null, source: ChartTimingSource | null = null, saved: SavedTiming | null = null;
+let preview: ReturnType<typeof mountAdminChartPreview> | null = null;
 let originNs = 0, dirty = false, busy = false, allowed = false, generation = 0;
 const listeners = new AbortController(), signal = listeners.signal;
 const initialTiming = () => timingNanoseconds(chartOrigin(source!.chart));
@@ -35,11 +38,12 @@ const formatTime = (seconds: number) => seconds.toLocaleString('en',{minimumFrac
 function controls(): void {
   save.disabled = publish.disabled = busy || !allowed || !source;
   songSelect.disabled = difficultySelect.disabled = busy || !allowed;
-  el<HTMLButtonElement>('try-game')?.toggleAttribute('disabled', save.disabled);
+  el<HTMLButtonElement>('admin-preview-open')?.toggleAttribute('disabled', !allowed);
   el<HTMLInputElement>('alignment-origin')?.toggleAttribute('disabled', save.disabled);
   el('app').querySelectorAll<HTMLButtonElement>('[data-adjust],#alignment-reset').forEach(button => { button.disabled = save.disabled; });
 }
 function clearEditor(): void {
+  preview?.dispose(); preview = null;
   generation++; source = null; saved = null; dirty = false; toolbar.hidden = true;
   if (!document.getElementById('google-login')) el('app').outerHTML = initialApp;
 }
@@ -55,20 +59,23 @@ function errorText(error: unknown): string {
   if (code) return '操作を完了できませんでした。ログインや保存先の設定を確認して再試行してください。';
   return error instanceof Error ? error.message : '操作を完了できませんでした。';
 }
-function displayTiming(): void {
-  const chart = applyChartTiming(source!.chart,originNs);
+function displayTiming(chart: Chart): void {
   el<HTMLInputElement>('alignment-origin').value = formatTime(originNs/NANOSECONDS);
   el('timing-position-info').textContent = `収録MIDIの開始位置 ${formatTime(chartOrigin(source!.chart))}秒 · 最初のノーツ ${formatTime(chart.startTime)}秒`;
 }
 function changeTiming(value: number): void {
   if (busy || !source) return;
   try {
-    applyChartTiming(source.chart,value);
+    const chart = applyChartTiming(source.chart,value);
     originNs = value;
+    preview?.setChart(chart);
+    displayTiming(chart);
     dirty = originNs !== (saved?.originNs ?? initialTiming());
     status.textContent = dirty ? '開始位置に未保存の変更があります。' : '開始位置を確認できます。';
-  } catch (error) { status.textContent = errorText(error); }
-  displayTiming();
+  } catch (error) {
+    status.textContent = errorText(error);
+    el<HTMLInputElement>('alignment-origin').value = formatTime(originNs/NANOSECONDS);
+  }
 }
 async function perform(action: () => Promise<void>): Promise<void> {
   if (busy || !allowed || !user || !source) return;
@@ -98,10 +105,12 @@ async function openEditor(next: Song, requested: Difficulty = difficulty): Promi
   }
   const active = () => current === generation && allowed && user?.uid === actor.uid;
   let midi: ChartTimingSource, draft: SavedTiming | null, template: string;
+  let mountPreview: typeof mountAdminChartPreview;
   try {
-    const [loaded, view] = await Promise.all([chartTimingSource(next.id, chart),import('./admin-timing-template.html?raw')]);
+    const [loaded, view, player] = await Promise.all([chartTimingSource(next.id, chart),import('./admin-timing-template.html?raw'),import('./admin-chart-preview')]);
     if (!active()) return;
     midi = loaded; template = view.default;
+    mountPreview = player.mountAdminChartPreview;
     draft = await readDraft(midi, actor, level);
   } catch (error) { if (active()) status.textContent = errorText(error); return; }
   if (!active()) return;
@@ -116,17 +125,16 @@ async function openEditor(next: Song, requested: Difficulty = difficulty): Promi
     button.addEventListener('click',()=>changeTiming(originNs + Number(button.dataset.adjust)*1_000_000));
   });
   el('alignment-reset').addEventListener('click',()=>changeTiming(initialTiming()));
-  el('try-game').addEventListener('click',()=>void perform(async()=>{
-    await persist();
-    location.href = `${songUrl(song,'game',false,difficulty)}&preview=1&mode=demo`;
-  }));
-  displayTiming();
+  const adjusted = draft?.chart ?? chart;
+  preview = mountPreview(el('app'),next,adjusted);
+  displayTiming(adjusted);
   status.textContent = draft ? `下書きの版 ${draft.revision} を読み込みました。` : '収録MIDIの開始位置を読み込みました。';
   const url = new URL(location.href); url.searchParams.set('song',song.id); url.searchParams.set('difficulty',difficulty); history.replaceState(null,'',url);
   controls();
 }
 async function access(state: AccessState): Promise<void> {
   if (state.phase === 'checking' && source && user?.uid === state.user?.uid) {
+    preview?.close();
     allowed = false; controls(); status.textContent = '管理者権限を確認しています…'; return;
   }
   const same = user?.uid === state.user?.uid;
@@ -172,6 +180,7 @@ function switchChart(next: Song, level: Difficulty): void {
 songSelect.addEventListener('change',()=>switchChart(findSong(songSelect.value)!,difficulty),{signal});
 difficultySelect.addEventListener('change',()=>switchChart(song,findDifficulty(difficultySelect.value)!),{signal});
 window.addEventListener('beforeunload', event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } }, {signal});
+window.addEventListener('pagehide',()=>preview?.close(),{signal});
 let stopAccess = () => {};
 if (!cloudConfig) { login.disabled = true; el('login-status').textContent = '管理者ログインは準備中です。設定が完了するとGoogleでログインできます。'; }
 else stopAccess = watchAdminAccess(state=>void access(state));

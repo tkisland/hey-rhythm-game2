@@ -130,18 +130,35 @@ test('refuses stale saves and removes the editor when its administrator role is 
   await expect(page.locator('#login-status')).toContainText('編集権限がありません');
   await secondContext.close();
 });
-test('previews a saved draft without publishing and rejects anonymous preview access',async({page,browser})=>{
+test('previews unsaved timing on the same page and stops when closed',async({page,browser})=>{
   const rankingRequests:string[]=[];page.on('request',request=>{if(request.url().includes('/api/ranking.php'))rankingRequests.push(request.url());});
-  await signIn(page);await page.locator('#alignment-plus-100').click();await page.locator('#try-game').click();
-  await expect(page).toHaveURL(/preview=1&mode=demo/);await expect(page.locator('#chart-info')).toContainText('508 NOTES');
-  await expect(page.getByRole('link',{name:'管理画面へ戻る'})).toBeVisible();
+  await signIn(page);
+  const url=page.url();
+  await page.evaluate(async()=>{
+    localStorage.setItem('hey-rhythm-settings-v1',JSON.stringify({sound:false,noteOffset:250}));
+    const {Renderer}=await import('/src/renderer.ts'), flash=Renderer.prototype.flash;
+    (window as any).previewFlashes=[];
+    Renderer.prototype.flash=function(lane,now,kind){(window as any).previewFlashes.push(lane);return flash.call(this,lane,now,kind);};
+  });
+  await page.locator('#alignment-plus-100').click();
+  await page.locator('#admin-preview-open').click();
+  await expect(page.locator('#admin-preview-content iframe')).toBeVisible();
+  await expect(page.locator('#admin-preview-play')).toBeEnabled();
+  await expect(page).toHaveURL(url);
+  await expect(page.locator('#cloud-status')).toContainText('未保存');
   await page.clock.install();await page.clock.pauseAt(new Date(Date.now()+1000));
-  await checkFirstNote(page,7750);
-  await page.evaluate(()=>{const video=(window as any).testVideo;video.seekTo(220);video.playVideo();video.setState(0);});
-  await page.clock.runFor(1700);
-  await expect(page.locator('#result')).toBeVisible();
-  await expect(page.locator('#result-share')).not.toBeVisible();
-  await expect(page.locator('#result-ranking')).not.toBeVisible();expect(rankingRequests).toEqual([]);
+  await page.locator('#admin-preview-play').click();
+  await page.clock.runFor(7700);
+  expect(await page.evaluate(()=>(window as any).previewFlashes)).toEqual([]);
+  await page.clock.runFor(110);
+  expect(await page.evaluate(()=>(window as any).previewFlashes)).toEqual([5]);
+  await page.locator('#admin-preview-play').click();
+  await expect(page.locator('#admin-preview-play')).toHaveText('現在位置から再生');
+  await page.locator('#admin-preview-open').click();
+  await expect(page.locator('#admin-preview-content iframe')).toHaveCount(0);
+  await expect(page.locator(originInput)).toHaveValue('7.750');
+  await expect(page).toHaveURL(url);
+  expect(rankingRequests).toEqual([]);
   const publicContext=await browser.newContext(),publicPage=await publicContext.newPage();
   await publicPage.goto('http://127.0.0.1:4184/game.html?preview=1');await expect(publicPage).toHaveURL(/admin.html/);
   await expect(publicPage.locator('#google-login')).toBeEnabled();
