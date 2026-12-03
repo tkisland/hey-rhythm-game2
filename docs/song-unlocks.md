@@ -12,32 +12,43 @@
 
 | 曲 | 累計プレイ数 | 公開予定日（日本時間） |
 | --- | ---: | --- |
-| POJI POJI GO | 10 | 2026-12-07 |
-| 夜空ウィズユー | 25 | 2026-12-10 |
-| Hey!Yummy! | 50 | 2026-12-14 |
-| LOOK!! | 150 | 2026-12-27 |
-| BABY BABY BABY | 300 | 2027-01-10 |
-| カラフルポップレジスタンス | 500 | 2027-01-24 |
-| MAGNET | 800 | 2027-02-07 |
+| POJI POJI GO | 10 | 2026-12-10 |
+| 夜空ウィズユー | 25 | 2026-12-14 |
+| Hey!Yummy! | 50 | 2026-12-18 |
+| LOOK!! | 100 | 2026-12-25 |
+| BABY BABY BABY | 200 | 2027-01-01 |
+| カラフルポップレジスタンス | 300 | 2027-01-15 |
+| MAGNET | 400 | 2027-02-01 |
 
 今後の新譜は `schedule` に追加せず、ゲームをFTP更新した時点で通常公開します。既存の7曲だけを段階解禁の対象にした設定を用意しています。 [初回の設定ファイル](../server/setup/song-unlock-plan.php)
 
-条件を変更する場合は、設定ファイルの曲IDごとに `plays` や `date` を編集します。日付は `2026-12-07T00:00:00+09:00` のように秒とタイムゾーンを含めます。一度公開された曲は解禁済みの状態を維持します。
+条件を変更する場合は、設定ファイルの曲IDごとに `plays` や `date` を編集します。日付は `2026-12-10T00:00:00+09:00` のように秒とタイムゾーンを含めます。一度公開された曲は解禁済みの状態を維持します。
 
-## さくら本番で機能を有効にする
+## さくら本番への反映
 
-1. phpMyAdminで既存のランキングDBをSQL形式でバックアップします。[既存のFTP公開手順](sakura-deployment.md)
-2. 同じDBへ `ranking-setup` の `005-song-unlocks.sql` をインポートします。`rhythm_song_unlock_progress` と `rhythm_song_unlocks` が追加されます。匿名統計の追加SQL `004-play-statistics.sql` と私用の接続設定をすでに導入している構成が前提です。 [実測難度の導入手順](measured-difficulty.md)
-3. `ranking-setup` の `song-unlock-plan.php` を、FTPで非公開の `rhythm-private/` に置きます。同じフォルダーにある `config.php` を控え、`return [ … ];` 内で `statistics_enabled` を `true` にし、`song_unlocks` の設定を次の1行にします。
+### 段階解禁がすでに有効な場合
+
+`api/song-unlocks.php` が `enabled: true` を返す状態で、回数と日付を変更する場合は以下の手順です。 [本番の解禁状況API](https://hey.jpn.org/rhythm/api/song-unlocks.php)
+
+1. 下の読み取りSQLでDBに記録された開始日時と解禁済みの曲を確認します。更新するファイルの `starts_at` は、DBに記録された日時に合わせます。
+2. 既存の非公開設定を控え、新しい `song-unlock-plan.php` を `rhythm-private/` へFTPで上書きします。 `config.php` にスケジュールを直接書いている場合は、ファイルを置いてから `song_unlocks` を下記の読み込み行に変更します。 [更新用の設定ファイル](../server/setup/song-unlock-plan.php)
+3. 解禁状況APIと選曲画面を再読み込みします。新しい条件は待機中の曲に適用され、累計と解禁済みの曲は引き継がれます。回数と日付の更新は、非公開の設定ファイルだけで完了します。
+
+### 初めて段階解禁を有効にする場合
+
+1. スケジュールの変更を含むPRを `main` にマージします。GitHubのリポジトリ変数 `SONG_UNLOCKS` を `true` にします。変数がなければ **Repository variables → New repository variable** から作成します。 [GitHubの変数設定](https://github.com/tkisland/hey-rhythm-game2/settings/variables/actions)
+2. **Build site for Sakura FTP** を開き、**Run workflow** でブランチ `main` を選んで実行します。緑のチェックが付いた実行を開き、末尾の **Artifacts** から `rhythm-site` と `ranking-setup` をダウンロードします。 [GitHub Actionsのビルド画面](https://github.com/tkisland/hey-rhythm-game2/actions/workflows/build-site.yml)
+3. さくらのphpMyAdminでランキング用DBをバックアップします。 `rhythm_song_unlock_progress`、`rhythm_song_unlocks` が未作成なら、同じDBに `ranking-setup` の `005-song-unlocks.sql` をインポートします。匿名統計を導入済みなら `004-play-statistics.sql` は済んでいます。 [実測難度の導入手順](measured-difficulty.md)
+4. `ranking-setup` の `song-unlock-plan.php` を、FTPで非公開の `rhythm-private/` に置きます。同じフォルダーの既存 `config.php` を控え、`return [ … ];` 内の `statistics_enabled` を `true` にし、`song_unlocks` を以下の1行にします。
 
 ```php
 'song_unlocks' => require __DIR__.'/song-unlock-plan.php',
 ```
 
-4. GitHubの **Settings → Secrets and variables → Actions → Variables** で、リポジトリ変数 `SONG_UNLOCKS` を `true` にします。その後 **Build site for Sakura FTP** を `main` で実行し、成功した実行の `rhythm-site` を取得します。 `SONG_UNLOCKS` が `true` の実行では、解禁を有効にしてブラウザテストを通過したビルドが収録されます。ローカルで作る場合は `VITE_SONG_UNLOCKS=true npm run build` を使います。
-5. 同じビルドのAPI・アセット・HTML一式を従来の `rhythm/` にFTP転送し、開いているゲームページを再読み込みします。キャンペーン用のAPIとブラウザ側の動作が同じビルドで揃います。解禁は完走時または選曲画面などの取得時に判定します。既存の難度集計用Cronはその設定で運用できます。
+5. `rhythm-site` のZIPを展開し、中身を公開フォルダーの `rhythm/` へFTP転送します。API・アセットを先に、HTMLを最後に更新します。初回の選曲取得で開始日時がDBに記録されるため、公開日をずらす場合は転送前に設定を確認してください。 [FTP公開手順](sakura-deployment.md)
+6. 解禁状況APIで `enabled: true` を確認します。完走の蓄積と予定日の到来がまだない初期状態では、`songIds` に最初の4曲、`playCount` に `0`、`remainingPlays` に `10` が出ます。
 
-初回の選曲取得で開始日時をDBに記録します。公開日を変更する場合は、有効版をFTPで反映する前に `starts_at` と予定日を確認してください。すでに解禁機能を有効にしている場合は、下の読み取りSQLで既存の開始日時と解禁済みの曲を確認してください。DBに記録した累計の起点は固定です。解禁条件の回数や予定日は、その後も未解禁曲について調整できます。
+解禁は完走時や選曲画面の取得時に判定します。実測難度の集計Cronは既存の設定で運用できます。
 
 ## 稼働確認
 
@@ -49,8 +60,10 @@
 
 ```sql
 SELECT starts_at, play_count FROM rhythm_song_unlock_progress WHERE id=1;
-SELECT song_id, unlocked_at FROM rhythm_song_unlocks WHERE unlocked_at > 0 ORDER BY unlocked_at;
+SELECT song_id, unlocked_at FROM rhythm_song_unlocks ORDER BY unlocked_at, song_id;
 ```
+
+`unlocked_at` の `0` は通常公開の曲で、正の値は段階解禁された時刻（Unix秒）です。
 
 ## 切り戻し
 
