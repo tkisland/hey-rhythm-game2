@@ -29,6 +29,8 @@ test('imports special MIDI in the admin browser, preserves it on export, and und
 
 test('edits DD and slide checkpoints through the browser and uses the real game input pipeline',async ({page}) => {
   await page.addInitScript(()=>localStorage.setItem('hey-rhythm-settings-v1',JSON.stringify({sound:false})));
+  // Wait for game initialization without depending on the external font stylesheet.
+  await page.route('https://fonts.googleapis.com/**',route => route.fulfill({contentType:'text/css',body:''}));
   await page.route('https://www.youtube.com/iframe_api',route => route.fulfill({contentType:'application/javascript',body:api}));
   await page.goto('/editor.html');await expect(page.locator('#record-toggle')).toBeEnabled();
   const chart={videoId:'pJDfWpZ7CI4',title:'推しノーツ',bpm:120,startTime:10,beatOrigin:0,notes:[{id:1,type:'tap',time:10,lane:0},{id:2,type:'tap',time:14,lane:2}]};
@@ -39,7 +41,9 @@ test('edits DD and slide checkpoints through the browser and uses the real game 
   await page.locator('#slide-path').fill('11:2, 12:3');await page.locator('#slide-path').blur();
   await page.locator('#view-start').fill('13');await page.locator('#view-start').blur();
   await page.getByRole('button',{name:'ノーツ2を選択',exact:true}).click();await page.locator('#note-type').selectOption('dd');
-  await page.locator('#try-game').click();await expect(page.locator('#chart-source')).toHaveValue('custom');
+  await page.locator('#try-game').click();
+  await expect(page).toHaveURL(/[?&]chart=custom$/);
+  await expect(page.locator('#chart-source')).toHaveValue('custom');
   await expect(page.locator('#play-start')).toBeEnabled();
   // Native key dispatch must not drift out of PERFECT while other browser suites run.
   await installVideoTestClock(page);await page.clock.pauseAt(new Date(Date.now()+1000));

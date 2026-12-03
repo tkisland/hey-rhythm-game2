@@ -12,6 +12,24 @@ test('first visit prompts once without media, skip leaves a resumable checklist 
   await page.goto('/');await expect(page.locator('#onboarding')).toBeVisible();
   await expect(page.locator('#onboarding-title')).toBeFocused();
   await expect(page.locator('#onboarding-tutorial-status')).toHaveText('未確認');
+  for(const button of await page.locator('.onboarding-steps button').all()){
+    const contrast=await button.evaluate(element=>{
+      const canvas=document.createElement('canvas');
+      const context=canvas.getContext('2d')!;
+      const luminance=(color:string)=>{
+        context.fillStyle=color;
+        context.fillRect(0,0,1,1);
+        const [r,g,b]=Array.from(context.getImageData(0,0,1,1).data)
+          .map(value=>value/255)
+          .map(value=>value<=.04045 ? value/12.92 : ((value+.055)/1.055)**2.4);
+        return .2126*r+.7152*g+.0722*b;
+      };
+      const style=getComputedStyle(element);
+      const shades=[luminance(style.color),luminance(style.backgroundColor)].sort((a,b)=>a-b);
+      return (shades[1]+.05)/(shades[0]+.05);
+    });
+    expect(contrast).toBeGreaterThanOrEqual(4.5);
+  }
   expect(requests).toEqual([]);
   await page.locator('#onboarding-later').click();await expect(page.locator('#onboarding')).not.toBeVisible();
   await expect(page.locator('#onboarding-resume')).toBeFocused();
