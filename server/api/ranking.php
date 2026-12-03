@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-require __DIR__.'/core.php';
+require __DIR__.'/song-unlocks-core.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
@@ -18,13 +18,20 @@ try {
     if (!$config) rh_error(503,'not_configured','ランキングは準備中です。');
     if ($post && ($_SERVER['HTTP_ORIGIN'] ?? '')!==($config['allowed_origin'] ?? 'https://hey.jpn.org')) rh_error(403,'origin','このサイトから登録してください。');
     $db=rh_db($config);
+    $catalog=rh_catalog();
     if($action==='statistics'){
         require_once __DIR__.'/difficulty-core.php';
-        echo json_encode(['ok'=>true]+rd_record($db,$config,rh_input()),JSON_THROW_ON_ERROR);
+        echo json_encode(['ok'=>true]+rd_record($db,$config,rh_input(),$catalog),JSON_THROW_ON_ERROR);
         exit;
     }
-    $catalog=rh_catalog();
-    if ($action==='start') $result=rh_start($db,$config,$catalog,rh_input());
+    if ($action==='start'){
+        $data=rh_input();
+        if(ru_enabled($catalog)){
+            [,$song]=rh_board_key($data,$catalog);
+            ru_require_song($db,$config,$catalog,$song);
+        }
+        $result=rh_start($db,$config,$catalog,$data);
+    }
     elseif ($action==='share') {
         if(!rh_has_shared_results($db))rh_error(503,'share_setup','共有機能を準備中です。');
         $result=rh_share($db,$catalog,rh_input());
@@ -33,7 +40,8 @@ try {
     }
     elseif ($action==='submit') $result=rh_submit($db,rh_input());
     else {
-        [$id]=rh_board_key($_GET,$catalog);
+        [$id,$song]=rh_board_key($_GET,$catalog);
+        ru_require_song($db,$config,$catalog,$song);
         $query=$db->prepare('SELECT e.id,e.name,e.score,e.max_combo,e.created_at FROM '.rh_public_entries($db).' WHERE '.rh_visible_filter($db).'e.board_id=? ORDER BY e.score DESC,e.max_combo DESC,e.id ASC LIMIT 20');$query->execute([$id]);
         $result=['entries'=>array_map('rh_entry',$query->fetchAll())];
     }

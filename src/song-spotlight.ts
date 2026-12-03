@@ -14,8 +14,9 @@ const rotations = [{
   songs: firstRoster,
 }];
 
-export function dailySong(songs: readonly Song[], now = Date.now()): Song | undefined {
+export function dailySong(songs: readonly Song[], now = Date.now(), campaign = false): Song | undefined {
   const day = japanDay(now);
+  if(campaign)return songs.length ? songs[((day % songs.length)+songs.length)%songs.length] : undefined;
   const rotation = rotations.find(item => item.firstDay <= day) ?? rotations[rotations.length - 1];
   const index = ((day - rotation.firstDay) % rotation.songs.length + rotation.songs.length) % rotation.songs.length;
   for (let step = 0; step < rotation.songs.length; step++) {

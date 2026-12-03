@@ -8,6 +8,7 @@ export default defineConfig(({ mode }) => {
   const pages = mode === 'pages';
   const env = loadEnv(mode, process.cwd(), '');
   const cloudTest = mode === 'cloud-test';
+  const songUnlocks = !admin && !pages && env.VITE_SONG_UNLOCKS === 'true';
   const cloud = parseCloudConfig(cloudTest ? {apiKey:'demo-key', authDomain:'demo-hey-rtm.firebaseapp.com', projectId:'demo-hey-rtm', appId:'1:123:web:demo'} : env.VITE_FIREBASE_CONFIG);
   const template = readFileSync('src/editor-template.html', 'utf8');
   const playerSettings = readFileSync('src/player-settings-controls.html', 'utf8');
@@ -15,7 +16,7 @@ export default defineConfig(({ mode }) => {
     base: './',
     appType: 'mpa',
     preview: {headers:securityHeaders},
-    define: { __ADMIN__: JSON.stringify(admin), __FIREBASE_CONFIG__:JSON.stringify(cloud), __FIREBASE_EMULATORS__:JSON.stringify(cloudTest) },
+    define: { __ADMIN__: JSON.stringify(admin), __SONG_UNLOCKS__:JSON.stringify(songUnlocks), __FIREBASE_CONFIG__:JSON.stringify(cloud), __FIREBASE_EMULATORS__:JSON.stringify(cloudTest) },
     plugins: [{
       name: 'separate-player-and-admin',
       transformIndexHtml(html) {

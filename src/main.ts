@@ -33,6 +33,7 @@ import {resultShareUrl} from './result-share';
 import {RankingError} from './ranking-api';
 import type {RankingResult} from './ranking-api';
 import {mountResultRanking} from './ranking-result';
+import {loadSongUnlocks} from './song-unlocks';
 import { publishedTiming } from './cloud-published';
 import { cloudConfig } from './cloud-config';
 import { chartTimingSource, timedChartRankingKey } from './chart-timing';
@@ -73,6 +74,15 @@ if (!__ADMIN__) {
     } catch { location.replace(`./admin.html?song=${encodeURIComponent(song.id)}&difficulty=${difficulty}`); return; }
   } else {
     if (!bundled || !isPublicDifficulty(song,difficulty)) {location.replace('./?unavailable-song=1');return;}
+    if(__SONG_UNLOCKS__){
+      try{
+        const {songIds}=await loadSongUnlocks();
+        if(!songIds.includes(song.id)){location.replace('./?locked-song=1');return;}
+      }catch{
+        location.replace('./?unlock-unavailable=1');
+        return;
+      }
+    }
     if (cloudConfig && globalThis.crypto?.subtle) {
       const midi = await chartTimingSource(song.id, bundled);
       adjusted = await publishedTiming(midi, difficulty);

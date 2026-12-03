@@ -48,6 +48,18 @@ jobs:
         run: npm run test:headers
       - name: Test ranking with isolated PHP and MySQL
         run: npm run test:ranking
+      - name: Build and check the FTP site with staged song unlocks
+        run: |
+          npm run build
+          npm run test:public -- tests/public/song-unlocks.spec.ts
+        env:
+          VITE_FIREBASE_CONFIG: ${{ vars.FIREBASE_WEB_CONFIG }}
+          VITE_SONG_UNLOCKS: 'true'
+      - name: Restore the standard FTP build when song unlocks are disabled
+        if: vars.SONG_UNLOCKS != 'true'
+        run: npm run build
+        env:
+          VITE_FIREBASE_CONFIG: ${{ vars.FIREBASE_WEB_CONFIG }}
       - name: Upload browser failure details
         if: failure()
         uses: actions/upload-artifact@v4

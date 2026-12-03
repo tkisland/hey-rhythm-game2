@@ -23,5 +23,12 @@ return [
     // 'statistics_min_anonymous' => 30,
     // 'statistics_window_days' => 90,
     // 'statistics_retention_days' => 365,
+    // Campaign-enabled FTP builds require 005-song-unlocks.sql and statistics_enabled=true.
+    // 'song_unlocks' => [
+    //     'starts_at' => '2027-01-01T00:00:00+09:00',
+    //     'schedule' => [
+    //         'magnet' => ['plays' => 30, 'date' => '2027-01-08T00:00:00+09:00'],
+    //     ],
+    // ],
     'allowed_origin' => 'https://hey.jpn.org',
 ];

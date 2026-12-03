@@ -7,19 +7,20 @@ import {bundledChart} from './bundled-charts';
 import {publishedTiming} from './cloud-published';
 import {chartTimingSource,timedChartRankingKey} from './chart-timing';
 import {rankingEnabled,rankingBoard,chartHash,loadRanking,renderRanking} from './ranking-api';
+import {loadSongUnlocks} from './song-unlocks';
 
 const songSelect=document.getElementById('ranking-song') as HTMLSelectElement;
 const difficultySelect=document.getElementById('ranking-difficulty') as HTMLSelectElement;
 const status=document.getElementById('ranking-page-status')!,list=document.getElementById('ranking-page-entries') as HTMLOListElement;
 const play=document.getElementById('ranking-play') as HTMLAnchorElement;
-for(const song of SONGS){const option=document.createElement('option');option.value=song.id;option.textContent=song.title;songSelect.append(option);}
 for(const difficulty of DIFFICULTIES){const option=document.createElement('option');option.value=difficulty.id;option.textContent=difficulty.label;difficultySelect.append(option);}
 const params=new URLSearchParams(location.search);
-songSelect.value=(findSong(params.get('song')) ?? SONGS[0]).id;
 difficultySelect.value=findDifficulty(params.get('difficulty')) ?? DEFAULT_DIFFICULTY;
 let generation=0;
 async function show():Promise<void>{
-  const current=++generation,song=findSong(songSelect.value)!,difficulty=findDifficulty(difficultySelect.value)!;
+  const song=songSelect.value ? findSong(songSelect.value) : undefined;
+  if(!song)return;
+  const current=++generation,difficulty=findDifficulty(difficultySelect.value)!;
   status.textContent='ランキングを読み込んでいます…';list.replaceChildren();play.hidden=true;
   const url=new URL(location.href);url.searchParams.set('song',song.id);url.searchParams.set('difficulty',difficulty);history.replaceState(null,'',url);
   if(!isPublicDifficulty(song,difficulty)){status.textContent='この難易度の譜面は準備中です。';return;}
@@ -36,5 +37,25 @@ async function show():Promise<void>{
   }catch(error){if(current===generation)status.textContent=error instanceof Error?error.message:'ランキングを読み込めませんでした。';}
 }
 songSelect.addEventListener('change',()=>void show());difficultySelect.addEventListener('change',()=>void show());
-document.getElementById('ranking-refresh')!.addEventListener('click',()=>void show());
-void show();
+async function loadSongs():Promise<void>{
+  const current=++generation;
+  const selected=songSelect.value || params.get('song');
+  try{
+    const ids=__SONG_UNLOCKS__?(await loadSongUnlocks()).songIds:null;
+    if(current!==generation)return;
+    const songs=ids===null?SONGS:SONGS.filter(song=>ids.includes(song.id));
+    songSelect.replaceChildren(...songs.map(song=>new Option(song.title,song.id)));
+    const initial=songs.find(song=>song.id===selected) ?? songs[0];
+    if(!initial){
+      play.hidden=true;list.replaceChildren();
+      status.textContent='ランキングを表示できる楽曲はまだありません。';
+      return;
+    }
+    songSelect.value=initial.id;
+    await show();
+  }catch{
+    if(current===generation)status.textContent='楽曲の解禁状況を取得できません。';
+  }
+}
+document.getElementById('ranking-refresh')!.addEventListener('click',()=>void loadSongs());
+void loadSongs();
