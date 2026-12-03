@@ -37,7 +37,7 @@ function rd_record(PDO $db,array $config,array $data,array $catalog): array {
             $query->execute([$tokenHash,$board['id'],$anonymous,$fingerprint,$result['baseScore'],
                 $counts['PERFECT'] ?? 0,$counts['GREAT'] ?? 0,$counts['GOOD'] ?? 0,$counts['MISS'] ?? 0,time()]);
             if(ru_enabled($catalog))ru_update($db,$config,$catalog,[
-                'issued_at'=>$session['issued_at'],'song_id'=>$board['song_id'],
+                'issued_at'=>$session['issued_at'],'song_id'=>$board['song_id'],'score'=>$result['score'],
             ]);
         }
         $db->commit();

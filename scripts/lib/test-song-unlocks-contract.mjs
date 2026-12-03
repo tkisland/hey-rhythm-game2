@@ -17,6 +17,24 @@ export async function testSongUnlocks({api,docker,sql,start,perfect,board,php,ca
   const thresholdSong='unlock-by-count', dateSong='unlock-by-date', bothSong='unlock-by-next-date';
   const locked={...board,songId:thresholdSong};
   const fixture=catalog.songs[board.songId];
+  const scoreSong='unlock-score-boundary';
+  const scoreChart=JSON.stringify({
+    ...JSON.parse(fixture.charts[board.difficulty]),
+    notes:Array.from({length:20},(_,id)=>({id,type:'tap',lane:0,time:1+id/4})),
+  });
+  const scoreBoard={...board,songId:scoreSong,chartHash:hash(scoreChart)};
+  const atMinimum={
+    score:500000,maxCombo:1,
+    results:Array.from({length:20},(_,id)=>({id,judgement:id%2===0?'PERFECT':'MISS'})),
+  };
+  const belowMinimum={
+    ...atMinimum,score:490000,
+    results:atMinimum.results.map(result=>result.id===0?{...result,judgement:'GREAT'}:result),
+  };
+  const idle={
+    score:0,maxCombo:0,
+    results:atMinimum.results.map(({id})=>({id,judgement:'MISS'})),
+  };
   const now=Math.floor(Date.now()/1000), startsAt=date(now-120);
   const saveConfig=schedule=>{
     const encoded=Buffer.from(JSON.stringify({starts_at:startsAt,schedule})).toString('base64');
@@ -36,6 +54,7 @@ export async function testSongUnlocks({api,docker,sql,start,perfect,board,php,ca
     const early=await start(board);
     sql(`UPDATE rhythm_sessions SET issued_at=UNIX_TIMESTAMP()-180 WHERE token_hash='${hash(early)}';`);
     for(const id of Object.keys(schedule))catalog.songs[id]=fixture;
+    catalog.songs[scoreSong]={...fixture,charts:{[board.difficulty]:scoreChart}};
     catalog.songUnlocks=true;
     putCatalog();
     await status(503);
@@ -55,11 +74,22 @@ export async function testSongUnlocks({api,docker,sql,start,perfect,board,php,ca
     await api('statistics',{token:early,...perfect});
     assert.equal((await status()).playCount,0,'a play started before launch does not count');
 
-    const first=await start(board);
-    await Promise.all([api('statistics',{token:first,...perfect}),api('statistics',{token:first,...perfect})]);
-    await api('submit',{token:first,name:'COUNT',...perfect});
+    const idleToken=await start(scoreBoard);
+    await api('statistics',{token:idleToken,...idle,score:500000},422);
+    assert.equal((await api('statistics',{token:idleToken,...idle})).collected,true);
+    const lowToken=await start(scoreBoard);
+    await Promise.all([api('statistics',{token:lowToken,...belowMinimum}),api('statistics',{token:lowToken,...belowMinimum})]);
+    const lowRank=await api('submit',{token:lowToken,name:'LOW',...belowMinimum});
+    assert.equal(lowRank.entry.score,490000);
+    const lowScores=sql(`SELECT base_score FROM rhythm_play_statistics WHERE token_hash IN ('${hash(idleToken)}','${hash(lowToken)}') ORDER BY base_score;`);
+    assert.deepEqual(lowScores.trim().split('\n').slice(1),['0','490000']);
+    assert.equal((await status()).playCount,0,'idle and low-score results do not advance the campaign');
+
+    const first=await start(scoreBoard);
+    await Promise.all([api('statistics',{token:first,...atMinimum}),api('statistics',{token:first,...atMinimum})]);
+    await api('submit',{token:first,name:'COUNT',...atMinimum});
     state=await status();
-    assert.equal(state.playCount,1);
+    assert.equal(state.playCount,1,'exactly 500,000 counts once');
     assert.equal(state.remainingPlays,1);
     assert.ok(!state.songIds.includes(thresholdSong));
 
@@ -88,11 +118,12 @@ export async function testSongUnlocks({api,docker,sql,start,perfect,board,php,ca
     assert.ok(state.songIds.includes(thresholdSong));
     assert.ok(state.songIds.includes(bothSong));
     assert.equal(state.remainingPlays,null);
-    console.log('Song unlocks: launch date, shared thresholds, calendar releases, deduplication, direct API denial and permanent releases passed.');
+    console.log('Song unlocks: launch date, verified minimum score, shared thresholds, calendar releases, deduplication, direct API denial and permanent releases passed.');
   }finally{
     docker(['exec',php,'php','-r',"if(!rename('/private/config.unlock-backup','/private/config.php'))exit(1);"]);
     catalog.songUnlocks=originalFlag;
     for(const id of Object.keys(schedule))delete catalog.songs[id];
+    delete catalog.songs[scoreSong];
     putCatalog();
     sql('TRUNCATE TABLE rhythm_rate_limits;');
   }
