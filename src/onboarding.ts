@@ -2,11 +2,9 @@ import './onboarding.css';
 import {loadOnboarding,subscribeOnboarding,updateOnboarding} from './onboarding-state';
 
 export function mountOnboarding(actions: {tutorial():void;timing():void}): () => void {
-  const banner=document.createElement('aside');banner.className='onboarding-reminder';banner.id='onboarding-reminder';
-  banner.innerHTML=`<div><strong>はじめての準備</strong><p id="onboarding-summary"></p></div><button id="onboarding-resume" type="button">確認を続ける</button>`;
-  document.querySelector('.library-toolbar')!.before(banner);
   const ready=document.createElement('p');ready.className='onboarding-ready';ready.hidden=true;ready.setAttribute('role','status');
-  ready.textContent='準備OK！曲を選んで遊ぼう。';banner.after(ready);
+  ready.textContent='準備OK！曲を選んで遊ぼう。';
+  document.querySelector('.library-toolbar')!.before(ready);
   const dialog=document.createElement('dialog');dialog.id='onboarding';dialog.className='onboarding-dialog';
   dialog.setAttribute('aria-labelledby','onboarding-title');dialog.setAttribute('aria-describedby','onboarding-description');
   dialog.innerHTML=`<h2 id="onboarding-title" tabindex="-1">はじめてのLIVEの前に</h2>
@@ -27,11 +25,8 @@ export function mountOnboarding(actions: {tutorial():void;timing():void}): () =>
     <button id="onboarding-later" class="text-button" type="button">あとで確認する</button>`;
   document.body.append(dialog);
   const find=(id:string)=>document.getElementById(id)!;
-  const resume=find('onboarding-resume');
   let state=loadOnboarding(),leavingToStep=false;
   function reflect():void {
-    banner.hidden=state.tutorial&&state.timing;
-    find('onboarding-summary').textContent=`遊び方 ${state.tutorial?'✓ 確認済み':'未確認'} ／ タイミング ${state.timing?'✓ 確認済み':'未確認'}`;
     find('onboarding-tutorial-status').textContent=state.tutorial?'✓ 確認済み':'未確認';
     find('onboarding-timing-status').textContent=state.timing?'✓ 確認済み':'未確認';
     find('onboarding-tutorial-status').classList.toggle('confirmed',state.tutorial);
@@ -51,8 +46,7 @@ export function mountOnboarding(actions: {tutorial():void;timing():void}): () =>
   find('onboarding-tutorial').addEventListener('click',()=>start(actions.tutorial),{signal});
   find('onboarding-timing').addEventListener('click',()=>start(actions.timing),{signal});
   find('onboarding-later').addEventListener('click',()=>dialog.close(),{signal});
-  resume.addEventListener('click',open,{signal});
-  dialog.addEventListener('close',()=>{if(!leavingToStep&&!banner.hidden)resume.focus({preventScroll:true});leavingToStep=false;},{signal});
+  dialog.addEventListener('close',()=>{if(!leavingToStep)find('open-tutorial').focus({preventScroll:true});leavingToStep=false;},{signal});
   function synchronize():void {
     const wasReady=state.tutorial&&state.timing;
     state=loadOnboarding();reflect();
@@ -62,5 +56,5 @@ export function mountOnboarding(actions: {tutorial():void;timing():void}): () =>
   window.addEventListener('storage',synchronize,{signal});
   reflect();
   if(!state.seen&&!(state.tutorial&&state.timing)) { updateOnboarding({seen:true});open(); }
-  return ()=>{unsubscribe();events.abort();dialog.close();dialog.remove();banner.remove();ready.remove();};
+  return ()=>{unsubscribe();events.abort();dialog.close();dialog.remove();ready.remove();};
 }

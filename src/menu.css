@@ -3,10 +3,36 @@
 .menu-page main { display:block; }
 .site-description { font-family:"RocknRoll One", sans-serif; margin:18px 0 8px; font-size:clamp(18px,3.5vw,28px); line-height:1.6; overflow-wrap:anywhere; }
 .site-story { margin:0 0 12px; color:var(--muted); font-size:clamp(12px,2.6vw,15px); line-height:1.8; overflow-wrap:anywhere; }
-.menu-heading { padding:12px 0 16px; }
-.menu-heading h2 { margin:0; font-size:15px; font-weight:600; }
-.menu-actions { display:flex; align-items:center; gap:8px; }
-.menu-actions a { display:inline-flex; align-items:center; text-decoration:none; }
+.menu-actions {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:8px;
+  width:min(100%,360px);
+  margin:0 0 16px;
+}
+.menu-actions #open-tutorial { --menu-action-color:var(--pink); }
+.menu-actions #settings-toggle { --menu-action-color:var(--purple); }
+.menu-rankings { --menu-action-color:var(--yellow); }
+.menu-action {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-height:44px;
+  padding:7px 4px;
+  border:1px solid color-mix(in srgb,var(--menu-action-color) 65%,var(--surface-inset));
+  border-radius:8px;
+  background:color-mix(in srgb,var(--menu-action-color) 17%,var(--surface-inset));
+  color:var(--menu-action-color);
+  font-size:13px;
+  font-weight:700;
+  line-height:1.4;
+  text-align:center;
+  text-decoration:none;
+}
+@media (hover:hover) {
+  .menu-action:hover { background:color-mix(in srgb,var(--menu-action-color) 23%,var(--surface-inset)); }
+}
+.menu-action:focus-visible { outline-color:var(--menu-action-color); outline-offset:2px; }
 .menu-settings { width:min(480px,calc(100% - 24px)); max-height:calc(100svh - 24px); overflow:auto; padding:18px; border:1px solid var(--border-strong); border-radius:12px; background:var(--surface); color:var(--text); }
 .menu-settings::backdrop { background:var(--backdrop); }
 .menu-settings-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; }
