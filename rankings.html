@@ -16,10 +16,10 @@
     <header class="header"><a class="wordmark" href="./">HEY! <span>RHYTHM!</span><i>✦</i></a><a href="./">選曲へ</a></header>
     <main class="panel">
       <h1>ランキング</h1>
-      <p class="ranking-note">曲・難易度・現在の譜面ごとの上位20件です。同じ名前でも別のプレイ記録として表示します。</p>
+      <p class="ranking-note">現在公開されている譜面ごとの上位20件です。同じ名前でも別のプレイ記録として表示します。</p>
       <div class="ranking-filters">
         <label>曲<select id="ranking-song"></select></label>
-        <label>難易度<select id="ranking-difficulty"></select></label>
+        <label id="ranking-difficulty-filter" hidden>難易度<select id="ranking-difficulty"></select></label>
         <button id="ranking-refresh" class="text-button" type="button">更新</button>
       </div>
       <p id="ranking-page-status" class="ranking-status" role="status"></p>

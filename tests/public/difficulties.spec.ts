@@ -9,7 +9,7 @@ test.beforeEach(async({page})=>{
   await page.route('https://fonts.googleapis.com/**',r=>r.fulfill({body:''}));
   await page.route('https://www.youtube.com/iframe_api',r=>r.fulfill({body:api}));
 });
-test('songs with one public chart have no difficulty picker and link directly to play and demo',async({page})=>{
+test('songs with one public chart link directly to play and demo and hide the level in the play HUD',async({page})=>{
   await page.goto('/');
   for(const song of SONGS.map(song=>song.id)){
     const card=page.locator(`[data-song="${song}"]`);
@@ -18,7 +18,8 @@ test('songs with one public chart have no difficulty picker and link directly to
     await expect(card.locator('.song-demo')).toHaveAttribute('href',`./game.html?song=${song}&mode=demo`);
   }
   await page.locator('[data-song="biscuit-case"] .song-play').click();await expect(page.locator('#restart')).toBeEnabled();
-  await expect(page.locator('#song-difficulty')).toHaveText('ふつう');
+  await expect(page.locator('#song-difficulty')).toBeHidden();
+  await expect(page.locator('#stage-song-title')).toHaveText('ビスケットケース');
   await expect(page.locator('#chart-info')).toContainText('753 NOTES');
 });
 test('unknown difficulty and song links return to selection before loading YouTube',async({page})=>{
@@ -29,16 +30,26 @@ test('unknown difficulty and song links return to selection before loading YouTu
   expect(youtube).toEqual([]);
 });
 
-test('unpublished difficulty URLs cannot load YouTube or expose rankings',async({page})=>{
+test('unpublished difficulty URLs cannot load YouTube and rankings fall back to the public chart',async({page})=>{
   test.slow(); // Each song adds four full page navigations to this test.
   const youtube:string[]=[];page.on('request',request=>{if(request.url().includes('youtube.com'))youtube.push(request.url());});
+  const boards:Array<[string|null,string|null]>=[];
+  await page.route('**/api/ranking.php?*',route=>{
+    const query=new URL(route.request().url()).searchParams;
+    if(query.get('action')==='status')return route.fulfill({json:{ok:true,enabled:true}});
+    boards.push([query.get('songId'),query.get('difficulty')]);
+    return route.fulfill({json:{ok:true,entries:[]}});
+  });
   for(const song of SONGS.map(song=>song.id))for(const level of ['easy','hard']) {
     await page.goto(`/game.html?song=${song}&difficulty=${level}`);
     await expect(page).toHaveURL(/unavailable-song=1/);
     await expect(page.locator('#menu-notice')).toContainText('準備中');
     await page.goto(`/rankings.html?song=${song}&difficulty=${level}`);
-    await expect(page.locator('#ranking-page-status')).toContainText('準備中');
-    await expect(page.locator('#ranking-play')).toBeHidden();
+    await expect(page.locator('#ranking-difficulty-filter')).toBeHidden();
+    await expect(page.locator('#ranking-page-status')).toContainText('まだ記録がありません');
+    await expect(page).toHaveURL(`/rankings.html?song=${song}&difficulty=normal`);
+    await expect(page.locator('#ranking-play')).toHaveAttribute('href',`./game.html?song=${song}`);
+    expect(boards.at(-1)).toEqual([song,'normal']);
   }
   expect(youtube).toEqual([]);
 });
@@ -54,7 +65,7 @@ test('selects PLAYFUL ROMANTIC with the supplied video and 547-note normal chart
   await expect(page).toHaveURL(/game.html\?song=playful-romantic$/);
   await expect(page.locator('#song-title')).toHaveText('PLAYFUL ROMANTIC');
   expect(await page.evaluate(()=>(window as any).testVideo.options.videoId)).toBe('94DtjMOtbP4');
-  await expect(page.locator('#song-difficulty')).toHaveText('ふつう');
+  await expect(page.locator('#song-difficulty')).toBeHidden();
   await expect(page.locator('#chart-info')).toContainText('547 NOTES');
 });
 
@@ -68,7 +79,7 @@ test('selects Happy Go Round with the supplied video and 678-note normal chart',
   await expect(page).toHaveURL(/game.html\?song=happy-go-round$/);
   await expect(page.locator('#song-title')).toHaveText('Happy Go Round');
   expect(await page.evaluate(()=>(window as any).testVideo.options.videoId)).toBe('y5Qz8PcPhYs');
-  await expect(page.locator('#song-difficulty')).toHaveText('ふつう');await expect(page.locator('#chart-info')).toContainText('678 NOTES');
+  await expect(page.locator('#song-difficulty')).toBeHidden();await expect(page.locator('#chart-info')).toContainText('678 NOTES');
 });
 
 test('selects POJI POJI GO with the supplied video and 782-note normal chart',async({page})=>{
@@ -81,7 +92,7 @@ test('selects POJI POJI GO with the supplied video and 782-note normal chart',as
   await expect(page).toHaveURL(/game.html\?song=poji-poji-go$/);
   await expect(page.locator('#song-title')).toHaveText('POJI POJI GO');
   expect(await page.evaluate(()=>(window as any).testVideo.options.videoId)).toBe('F0bagOeDMFc');
-  await expect(page.locator('#song-difficulty')).toHaveText('ふつう');await expect(page.locator('#chart-info')).toContainText('782 NOTES');
+  await expect(page.locator('#song-difficulty')).toBeHidden();await expect(page.locator('#chart-info')).toContainText('782 NOTES');
 });
 
 test('selects Yozora With You with the supplied video and 499-note normal chart',async({page})=>{
@@ -94,7 +105,7 @@ test('selects Yozora With You with the supplied video and 499-note normal chart'
   await expect(page).toHaveURL(/game.html\?song=yozora-with-you$/);
   await expect(page.locator('#song-title')).toHaveText('夜空ウィズユー');
   expect(await page.evaluate(()=>(window as any).testVideo.options.videoId)).toBe('5Z6C4Zhbkl0');
-  await expect(page.locator('#song-difficulty')).toHaveText('ふつう');await expect(page.locator('#chart-info')).toContainText('499 NOTES');
+  await expect(page.locator('#song-difficulty')).toBeHidden();await expect(page.locator('#chart-info')).toContainText('499 NOTES');
 });
 
 test('selects Hey!Yummy! at the supplied video with 557 normal notes', async ({page}) => {
@@ -106,7 +117,7 @@ test('selects Hey!Yummy! at the supplied video with 557 normal notes', async ({p
   await expect(page).toHaveURL(/game\.html\?song=hey-yummy$/);
   await expect(page.locator('#restart')).toBeEnabled();
   await expect(page.locator('#song-title')).toHaveText('Hey!Yummy!');
-  await expect(page.locator('#song-difficulty')).toHaveText('ふつう');
+  await expect(page.locator('#song-difficulty')).toBeHidden();
   await expect(page.locator('#chart-info')).toHaveText('150 BPM · 557 NOTES');
   expect(await page.evaluate(() => (window as any).testVideo.options.videoId)).toBe('5c1vfetSi8E');
 });
@@ -120,7 +131,7 @@ test('selects LOOK!! with the supplied video and 521-note normal chart', async (
   await expect(page).toHaveURL(/game\.html\?song=look$/);
   await expect(page.locator('#restart')).toBeEnabled();
   await expect(page.locator('#song-title')).toHaveText('LOOK!!');
-  await expect(page.locator('#song-difficulty')).toHaveText('ふつう');
+  await expect(page.locator('#song-difficulty')).toBeHidden();
   await expect(page.locator('#chart-info')).toHaveText('125 BPM · 521 NOTES');
   expect(await page.evaluate(() => (window as any).testVideo.options.videoId)).toBe('vibCuo-dj6c');
 });
@@ -134,7 +145,7 @@ test('selects BABY BABY BABY with the supplied video and 667-note normal chart',
   await expect(page).toHaveURL(/game\.html\?song=baby-baby-baby$/);
   await expect(page.locator('#restart')).toBeEnabled();
   await expect(page.locator('#song-title')).toHaveText('BABY BABY BABY');
-  await expect(page.locator('#song-difficulty')).toHaveText('ふつう');
+  await expect(page.locator('#song-difficulty')).toBeHidden();
   await expect(page.locator('#chart-info')).toHaveText('200 BPM · 667 NOTES');
   expect(await page.evaluate(() => (window as any).testVideo.options.videoId)).toBe('wBlGw7de43g');
 });
@@ -150,7 +161,7 @@ test('selects カラフルポップレジスタンス and judges its first hold 
   await expect(page.locator('#play-start')).toBeEnabled();
   expect(await page.evaluate(() => (window as any).testVideo.options.videoId)).toBe('6-DZ0J0YqE8');
   await expect(page.locator('#song-title')).toHaveText('カラフルポップレジスタンス');
-  await expect(page.locator('#song-difficulty')).toHaveText('ふつう');
+  await expect(page.locator('#song-difficulty')).toBeHidden();
   await expect(page.locator('#chart-info')).toHaveText('156 BPM · 577 NOTES');
   await page.clock.pauseAt(new Date(Date.now() + 1000));
   await page.locator('#play-start').click();
@@ -174,7 +185,7 @@ test('selects MAGNET and judges the first note at 4.5 seconds', async ({page}) =
   await expect(page).toHaveURL(/game\.html\?song=magnet$/);
   await expect(page.locator('#play-start')).toBeEnabled();
   await expect(page.locator('#song-title')).toHaveText('MAGNET');
-  await expect(page.locator('#song-difficulty')).toHaveText('ふつう');
+  await expect(page.locator('#song-difficulty')).toBeHidden();
   expect(await page.evaluate(() => (window as any).testVideo.options.videoId)).toBe('1U2GKdo1yMI');
   await page.clock.pauseAt(new Date(Date.now() + 1000));
   await page.locator('#play-start').click();
