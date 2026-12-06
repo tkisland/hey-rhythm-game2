@@ -37,17 +37,22 @@ test('FTP output serves all registered songs, settings and administrator entry b
 });
 
 test('static metadata and OGP image use the Sakura address without requiring JavaScript',async({request})=>{
-  for(const file of ['index.html','game.html']){
+  for(const [file,imageFile] of [['index.html','ogp-v3.png'],['game.html','ogp-v2.png']]){
     const response=await request.get(file);expect(response.status()).toBe(200);
     const html=await response.text(),canonical=file==='index.html'?'https://hey.jpn.org/rhythm/':`https://hey.jpn.org/rhythm/${file}`;
     expect(html).toContain(`<link rel="canonical" href="${canonical}"`);
     expect(html).toContain(`<meta property="og:url" content="${canonical}"`);
-    expect(html).toContain('https://hey.jpn.org/rhythm/ogp-v2.png');
+    const imageUrl=`https://hey.jpn.org/rhythm/${imageFile}`;
+    expect(html).toContain(`<meta property="og:image" content="${imageUrl}"`);
+    expect(html).toContain(`<meta name="twitter:image" content="${imageUrl}"`);
     expect(html).not.toMatch(/テスト版|試作|プロトタイプ/);
     expect(html).not.toContain('tkisland.github.io');expect(html).not.toContain('/src/');
+    const image=await request.get(imageFile);expect(image.status()).toBe(200);
+    expect(image.headers()['content-type']).toContain('image/png');
+    const png=await image.body();
+    expect(png.subarray(0,8).toString('hex')).toBe('89504e470d0a1a0a');
+    expect([png.readUInt32BE(16),png.readUInt32BE(20)]).toEqual([1200,630]);
   }
-  const image=await request.get('ogp-v2.png');expect(image.status()).toBe(200);
-  expect(image.headers()['content-type']).toContain('image/png');
   // Local-only editing pages must not be included in the FTP upload.
   expect((await request.get('editor.html')).status()).toBe(404);
 });
