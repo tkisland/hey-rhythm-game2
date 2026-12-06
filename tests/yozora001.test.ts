@@ -11,14 +11,14 @@ const config=JSON.parse(readFileSync(new URL('../charts/source/game-YOZORAWITHYO
 it('preserves the supplied Yozora MIDI, 3.5-second origin and 1.5-beat hold threshold',()=>{
   const midi=readMidi(input),converted=convertMidi(input,config),notes=playableNotes(converted.notes);
   expect(converted).toEqual(chart);expect(bundledChart(YOZORA_WITH_YOU)).toEqual(converted);
-  expect(midi.notes).toHaveLength(505);expect(converted.notes).toHaveLength(504);expect(notes).toHaveLength(499);
+  expect(midi.notes).toHaveLength(506);expect(converted.notes).toHaveLength(505);expect(notes).toHaveLength(500);
   expect(converted).toMatchObject({videoId:'5Z6C4Zhbkl0',title:'夜空ウィズユー',bpm:200,beatOrigin:3.5,startTime:3.5});
   expect(converted.tempoChanges).toBeUndefined();expect(config.pitchAliases).toBeUndefined();
-  expect(notes.filter(n=>n.type==='tap'&&!n.gimmick)).toHaveLength(477);
-  expect(notes.filter(n=>n.type==='hold'&&!n.gimmick)).toHaveLength(20);
+  expect(notes.filter(n=>n.type==='tap'&&!n.gimmick)).toHaveLength(472);
+  expect(notes.filter(n=>n.type==='hold'&&!n.gimmick)).toHaveLength(22);
   expect(notes.filter(n=>n.gimmick==='box')).toHaveLength(1);
-  expect(notes.filter(n=>n.gimmick==='slide')).toEqual([expect.objectContaining({lane:0,time:100.7,endTime:107.9,path:[{lane:1,time:104.3}]})]);
-  expect(notes.some(n=>n.gimmick==='dd')).toBe(false);
+  expect(notes.filter(n=>n.gimmick==='slide')).toEqual([expect.objectContaining({lane:0,time:100.7,endTime:107.9,path:[{lane:1,time:104}]})]);
+  expect(notes.filter(n=>n.gimmick==='dd').map(n=>n.time)).toEqual([85.7,86,88.1,88.4]);
   for(const raw of midi.notes.filter(n=>n.pitch<50)){
     const time=Number((midi.secondsAt(raw.tick)+3.5).toFixed(9));
     const note=converted.notes.find(n=>n.time===time&&n.lane===config.lanes[raw.pitch]&&!n.gimmick);
@@ -35,5 +35,5 @@ it('exposes only normal difficulty and isolates Yozora editor storage',()=>{
     expect(bundledChart(YOZORA_WITH_YOU,difficulty)).toBeNull();
   }
   const copy=bundledChart(YOZORA_WITH_YOU)!;copy.notes.length=0;
-  expect(bundledChart(YOZORA_WITH_YOU)!.notes).toHaveLength(504);
+  expect(bundledChart(YOZORA_WITH_YOU)!.notes).toHaveLength(505);
 });
