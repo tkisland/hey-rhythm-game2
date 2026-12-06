@@ -15,6 +15,8 @@ it('reproduces the zero-offset chart and completes all 577 notes', () => {
   expect(bundledChart(COLORFUL_POP_RESISTANCE)).toEqual(chart);
   expect(converted).toMatchObject({ videoId: '6-DZ0J0YqE8', bpm: 156.000156, beatOrigin: 0, startTime: 0 });
   expect(converted.notes[0]).toMatchObject({ time: 0, lane: 0, type: 'hold', endTime: 1.3461525 });
+  expect(converted.notes.filter(note => note.gimmick === 'dd').map(note => note.time))
+    .toEqual([70.76916, 70.9614675, 71.153775, 71.3460825]);
   const game = autoplayChart(converted);
   expect(game.finished).toBe(true);
   expect(game.counts).toEqual({ PERFECT: 577, GREAT: 0, GOOD: 0, MISS: 0 });
