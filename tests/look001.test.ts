@@ -14,9 +14,12 @@ it('loads the supplied MIDI at video time zero and completes the normal chart', 
   expect(converted).toEqual(chart);
   expect(bundledChart(LOOK)).toEqual(chart);
   expect(converted).toMatchObject({ videoId: 'vibCuo-dj6c', beatOrigin: 0, startTime: 2.879994 });
+  expect(converted.notes.filter(note => note.gimmick === 'dd').map(note => note.time)).toEqual([
+    106.7997775, 107.2797765, 107.519776, 226.079529, 226.3195285, 226.559528, 229.919521, 230.1595205, 230.39952,
+  ]);
   const game = autoplayChart(converted);
   expect(game.finished).toBe(true);
-  expect(game.counts).toEqual({ PERFECT: 521, GREAT: 0, GOOD: 0, MISS: 0 });
+  expect(game.counts).toEqual({ PERFECT: 520, GREAT: 0, GOOD: 0, MISS: 0 });
 });
 
 it('includes LOOK!! in the next daily rotation', () => {
