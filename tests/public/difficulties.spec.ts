@@ -95,17 +95,17 @@ test('selects POJI POJI GO with the supplied video and 780-note normal chart',as
   await expect(page.locator('#song-difficulty')).toBeHidden();await expect(page.locator('#chart-info')).toContainText('780 NOTES');
 });
 
-test('selects Yozora With You with the supplied video and 499-note normal chart',async({page})=>{
+test('selects Yozora With You with the supplied video and 500-note normal chart',async({page})=>{
   await page.goto('/');await expect(page.locator('#song-count')).toHaveText(`${SONGS.length}曲 / 全${SONGS.length}曲`);
   await searchSongs(page,'夜空ウィズユー');const card=page.locator('[data-song="yozora-with-you"]');
   await expect(page.locator('.song-card')).toHaveCount(1);
-  await expect(card.locator('.song-meta')).toHaveText('200 BPM · 499 NOTES');
+  await expect(card.locator('.song-meta')).toHaveText('200 BPM · 500 NOTES');
   await expect(card.locator('.song-demo')).toHaveAttribute('href','./game.html?song=yozora-with-you&mode=demo');
   await card.locator('.song-play').click();await expect(page.locator('#restart')).toBeEnabled();
   await expect(page).toHaveURL(/game.html\?song=yozora-with-you$/);
   await expect(page.locator('#song-title')).toHaveText('夜空ウィズユー');
   expect(await page.evaluate(()=>(window as any).testVideo.options.videoId)).toBe('5Z6C4Zhbkl0');
-  await expect(page.locator('#song-difficulty')).toBeHidden();await expect(page.locator('#chart-info')).toContainText('499 NOTES');
+  await expect(page.locator('#song-difficulty')).toBeHidden();await expect(page.locator('#chart-info')).toContainText('500 NOTES');
 });
 
 test('selects Hey!Yummy! at the supplied video with 557 normal notes', async ({page}) => {
