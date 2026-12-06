@@ -159,23 +159,25 @@ test('refuses stale saves and removes the editor when its administrator role is 
   await expect(page.locator('#cloud-status')).toContainText('版 2');
   await second.locator('#cloud-save').click();await expect(second.locator('#cloud-status')).toContainText('別の編集が保存されています');
   await role(uid,false);await expect(page.locator(originInput)).toHaveCount(0);
+  await expect(page.locator('#admin-preview-content iframe')).toHaveCount(0);
   await expect(page.locator('#login-status')).toContainText('編集権限がありません');
   await secondContext.close();
 });
-test('previews unsaved timing on the same page and stops when closed',async({page,browser})=>{
+test('shows preview immediately, plays unsaved timing, and replaces the player when switching songs',async({page,browser})=>{
   const rankingRequests:string[]=[];page.on('request',request=>{if(request.url().includes('/api/ranking.php'))rankingRequests.push(request.url());});
-  await signIn(page);
-  const url=page.url();
   await page.evaluate(async()=>{
     localStorage.setItem('hey-rhythm-settings-v1',JSON.stringify({sound:false,noteOffset:250}));
     const {Renderer}=await import('/src/renderer.ts'), flash=Renderer.prototype.flash;
     (window as any).previewFlashes=[];
     Renderer.prototype.flash=function(lane,now,kind){(window as any).previewFlashes.push(lane);return flash.call(this,lane,now,kind);};
   });
-  await page.locator('#alignment-plus-100').click();
-  await page.locator('#admin-preview-open').click();
+  await signIn(page);
+  const url=page.url();
   await expect(page.locator('#admin-preview-content iframe')).toBeVisible();
+  await expect(page.locator('#admin-preview-canvas')).toBeVisible();
   await expect(page.locator('#admin-preview-play')).toBeEnabled();
+  expect(await page.evaluate(()=>(window as any).testVideo.getPlayerState())).toBe(-1);
+  await page.locator('#alignment-plus-100').click();
   await expect(page).toHaveURL(url);
   await expect(page.locator('#cloud-status')).toContainText('未保存');
   await page.clock.install();await page.clock.pauseAt(new Date(Date.now()+1000));
@@ -186,10 +188,25 @@ test('previews unsaved timing on the same page and stops when closed',async({pag
   expect(await page.evaluate(()=>(window as any).previewFlashes)).toEqual([5]);
   await page.locator('#admin-preview-play').click();
   await expect(page.locator('#admin-preview-play')).toHaveText('現在位置から再生');
-  await page.locator('#admin-preview-open').click();
-  await expect(page.locator('#admin-preview-content iframe')).toHaveCount(0);
+  await page.clock.resume();
+  await expect(page.locator('#admin-preview-content iframe')).toBeVisible();
+  await page.evaluate(()=>(window as any).testVideo.options.events.onError({data:5}));
+  await expect(page.locator('#admin-preview-play')).toBeDisabled();
+  await page.locator('#admin-preview-retry').click();
+  await expect(page.locator('#admin-preview-play')).toBeEnabled();
+  await expect(page.locator('#admin-preview-content iframe')).toHaveCount(1);
   await expect(page.locator(originInput)).toHaveValue('7.750');
   await expect(page).toHaveURL(url);
+  await page.evaluate(()=>{
+    (window as any).testVideo.destroy=()=>{ (window as any).previousPreviewDestroyed=true; };
+  });
+  page.once('dialog',dialog=>dialog.accept());
+  await page.locator('#admin-song').selectOption('biscuit-case');
+  await expect(page.locator('#admin-preview-play')).toBeEnabled();
+  await expect(page.locator('#admin-preview-content iframe')).toHaveCount(1);
+  expect(await page.evaluate(()=>(window as any).previousPreviewDestroyed)).toBe(true);
+  expect(await page.evaluate(()=>(window as any).testVideo.options.videoId)).toBe('JUsGoi24rug');
+  expect(await page.evaluate(()=>(window as any).testVideo.getPlayerState())).toBe(-1);
   expect(rankingRequests).toEqual([]);
   const publicContext=await browser.newContext(),publicPage=await publicContext.newPage();
   await publicPage.goto('http://127.0.0.1:4184/game.html?preview=1');await expect(publicPage).toHaveURL(/admin.html/);

@@ -27,11 +27,11 @@
     <section class="panel" aria-labelledby="chart-preview-title">
       <h2 id="chart-preview-title">譜面の再生確認</h2>
       <p class="field-help">調整中の開始位置で、公式MVとノーツの自動再生を確認できます。</p>
-      <button id="admin-preview-open" class="restart-button" type="button" aria-expanded="false" aria-controls="admin-preview-content">プレビューを開く</button>
-      <div id="admin-preview-content" hidden>
+      <div id="admin-preview-content">
         <div class="admin-timing-actions">
           <button id="admin-preview-first" class="restart-button" type="button" disabled>譜面の最初から再生</button>
           <button id="admin-preview-play" class="text-button" type="button" disabled>現在位置から再生</button>
+          <button id="admin-preview-retry" class="text-button" type="button" hidden>動画を再読み込み</button>
           <output id="admin-preview-time" aria-label="動画の再生位置" aria-live="off"></output>
         </div>
         <p id="admin-preview-status" class="field-help" role="status"></p>
