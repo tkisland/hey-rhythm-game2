@@ -40,6 +40,15 @@ test('plays every bundled song beneath the Pages path without PHP requests',asyn
   const html=await (await request.get('./')).text();expect(html).toContain('noindex, nofollow');
 });
 
+test('publishes the site information and preview notice on Pages',async({page,request})=>{
+  await page.goto('./');
+  await page.getByRole('link',{name:'このサイトについて'}).click();
+  await expect(page).toHaveURL(/\/hey-rtm-game\/about.html$/);
+  await expect(page.locator('#pages-preview-notice')).toContainText('テストプレイ環境');
+  await expect(page.getByRole('link',{name:'@zdugngn'})).toHaveAttribute('href','https://x.com/zdugngn');
+  expect(await (await request.get('about.html')).text()).toContain('noindex, nofollow');
+});
+
 test('finishes a normal play with a result and no ranking or sharing controls',async({page})=>{
   const backend:string[]=[];page.on('request',r=>{if(/\.php(?:\?|$)|identitytoolkit\.googleapis|securetoken\.googleapis/.test(r.url()))backend.push(r.url());});
   await page.goto('./game.html?song=playful-romantic');

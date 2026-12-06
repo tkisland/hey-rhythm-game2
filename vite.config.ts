@@ -46,7 +46,13 @@ export default defineConfig(({ mode }) => {
     build: {
       manifest: true,
       outDir: admin ? 'dist-admin' : 'dist',
-      rollupOptions: { input: admin ? { menu: 'index.html', game: 'game.html', editor: 'editor.html', admin: 'admin.html', rankings:'rankings.html',moderation:'moderation.html' } : { menu: 'index.html', game: 'game.html', admin: 'admin.html', rankings:'rankings.html',moderation:'moderation.html' } },
+      rollupOptions: {
+        input: {
+          menu: 'index.html', game: 'game.html', about: 'about.html',
+          admin: 'admin.html', rankings: 'rankings.html', moderation: 'moderation.html',
+          ...(admin ? { editor: 'editor.html' } : {}),
+        },
+      },
     },
   };
 });

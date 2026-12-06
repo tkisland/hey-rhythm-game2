@@ -31,7 +31,10 @@
   <body class="game-page">
     <div id="app">
       <header class="header">
-        <a class="wordmark" href="./" aria-label="HEY! RHYTHM! ホーム">HEY! <span>RHYTHM!</span><i>✦</i></a>
+        <div class="site-brand">
+          <a class="wordmark" href="./" aria-label="HEY! RHYTHM! ホーム">HEY! <span>RHYTHM!</span><i aria-hidden="true">✦</i></a>
+          <small class="site-disclaimer">非公式ファンメイド</small>
+        </div>
         <div class="header-actions"><a href="./" class="editor-link">選曲</a><!-- admin:start --><a id="open-editor" href="./editor.html" class="editor-link" title="管理者専用エディター">譜面編集</a><!-- admin:end --><button id="settings-toggle" class="icon-button" type="button" aria-controls="settings-panel" aria-expanded="false">設定</button></div>
       </header>
       <main class="game-main">
@@ -49,7 +52,7 @@
         </section>
             <div class="session-summary">
               <section class="song-heading" aria-label="楽曲情報">
-          <div><p id="song-artist" class="eyebrow">OFFICIAL MV</p><h1 id="song-title">楽曲を読み込み中…</h1><span id="song-difficulty" class="difficulty-badge" hidden></span><span id="demo-badge" class="difficulty-badge" hidden>お手本プレイ · AUTO</span></div>
+          <div><p id="song-artist" class="eyebrow">YouTube公式MV</p><h1 id="song-title">楽曲を読み込み中…</h1><span id="song-difficulty" class="difficulty-badge" hidden></span><span id="demo-badge" class="difficulty-badge" hidden>お手本プレイ · AUTO</span></div>
         </section>
               <div class="media-controls"><button id="play-audio" class="play-button" type="button" aria-label="ノーツ音を有効にする" hidden>♫ 音声</button><button id="restart" class="replay-button" aria-label="最初からやり直す" title="最初からやり直す" disabled>↻</button></div>
               <button id="show-result" class="text-button result-reopen" hidden>プレイ結果を見る</button>
