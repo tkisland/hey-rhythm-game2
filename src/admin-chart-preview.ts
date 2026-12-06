@@ -9,10 +9,9 @@ import { createYouTubePlayer } from './youtube';
 import type { YouTubePlayer } from './youtube';
 
 export function mountAdminChartPreview(root: HTMLElement, song: Song, initialChart: Chart) {
-  const open = root.querySelector<HTMLButtonElement>('#admin-preview-open')!;
-  const content = root.querySelector<HTMLElement>('#admin-preview-content')!;
   const first = root.querySelector<HTMLButtonElement>('#admin-preview-first')!;
   const play = root.querySelector<HTMLButtonElement>('#admin-preview-play')!;
+  const retry = root.querySelector<HTMLButtonElement>('#admin-preview-retry')!;
   const position = root.querySelector<HTMLOutputElement>('#admin-preview-time')!;
   const status = root.querySelector<HTMLElement>('#admin-preview-status')!;
   const video = root.querySelector<HTMLElement>('.video-frame')!;
@@ -21,13 +20,12 @@ export function mountAdminChartPreview(root: HTMLElement, song: Song, initialCha
   let chart = initialChart;
   let session: { sync(): void; dispose(): void } | null = null;
 
-  function close(): void {
+  function stopSession(): void {
     session?.dispose();
     session = null;
     video.replaceChildren();
-    content.hidden = true;
-    open.textContent = 'プレビューを開く';
-    open.setAttribute('aria-expanded','false');
+    first.disabled = play.disabled = true;
+    retry.hidden = true;
   }
 
   function startSession(): NonNullable<typeof session> {
@@ -67,6 +65,7 @@ export function mountAdminChartPreview(root: HTMLElement, song: Song, initialCha
       sound.setPlaybackActive(false);
       sound.cancelPending();
       first.disabled = play.disabled = true;
+      retry.hidden = false;
       status.textContent = message;
     }
     function playbackState(next: number): void {
@@ -100,7 +99,7 @@ export function mountAdminChartPreview(root: HTMLElement, song: Song, initialCha
         sound.setPlaybackActive(playing);
         draw(now,playing);
         frame = requestAnimationFrame(tick);
-      } catch { fail('動画の再生位置を取得できません。プレビューを開き直してください。'); }
+      } catch { fail('動画の再生位置を取得できません。動画を再読み込みしてください。'); }
     }
     first.disabled = play.disabled = true;
     play.textContent = '現在位置から再生';
@@ -138,16 +137,18 @@ export function mountAdminChartPreview(root: HTMLElement, song: Song, initialCha
     }};
   }
 
-  open.addEventListener('click',() => {
-    if (session) { close(); return; }
-    content.hidden = false;
-    open.textContent = 'プレビューを閉じる';
-    open.setAttribute('aria-expanded','true');
+  retry.addEventListener('click',() => {
+    if (!session) return;
+    stopSession();
     session = startSession();
   },{signal:listeners.signal});
+  session = startSession();
   return {
     setChart(updated: Chart) { chart = updated; session?.sync(); },
-    close,
-    dispose() { close(); listeners.abort(); },
+    setActive(active: boolean) {
+      if (active) session ??= startSession();
+      else stopSession();
+    },
+    dispose() { stopSession(); listeners.abort(); },
   };
 }

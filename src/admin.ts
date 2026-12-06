@@ -38,7 +38,6 @@ const formatTime = (seconds: number) => seconds.toLocaleString('en',{minimumFrac
 function controls(): void {
   save.disabled = publish.disabled = busy || !allowed || !source;
   songSelect.disabled = difficultySelect.disabled = busy || !allowed;
-  el<HTMLButtonElement>('admin-preview-open')?.toggleAttribute('disabled', !allowed);
   el<HTMLInputElement>('alignment-origin')?.toggleAttribute('disabled', save.disabled);
   el('app').querySelectorAll<HTMLButtonElement>('[data-adjust],#alignment-reset,#legacy-timing-actions button').forEach(button => { button.disabled = save.disabled; });
 }
@@ -164,7 +163,7 @@ async function openEditor(next: Song, requested: Difficulty = difficulty): Promi
 }
 async function access(state: AccessState): Promise<void> {
   if (state.phase === 'checking' && source && user?.uid === state.user?.uid) {
-    preview?.close();
+    preview?.setActive(false);
     allowed = false; controls(); status.textContent = '管理者権限を確認しています…'; return;
   }
   const same = user?.uid === state.user?.uid;
@@ -172,7 +171,7 @@ async function access(state: AccessState): Promise<void> {
   el('admin-session').hidden = !user;
   el('admin-account').textContent = user?.email ?? '';
   if (allowed && user) {
-    if (source && same) { controls(); return; }
+    if (source && same) { preview?.setActive(true); controls(); return; }
     try { await openEditor(song); } catch (error) { status.textContent = errorText(error); }
     return;
   }
@@ -213,7 +212,8 @@ function switchChart(next: Song, level: Difficulty): void {
 songSelect.addEventListener('change',()=>switchChart(findSong(songSelect.value)!,difficulty),{signal});
 difficultySelect.addEventListener('change',()=>switchChart(song,findDifficulty(difficultySelect.value)!),{signal});
 window.addEventListener('beforeunload', event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } }, {signal});
-window.addEventListener('pagehide',()=>preview?.close(),{signal});
+window.addEventListener('pagehide',()=>preview?.setActive(false),{signal});
+window.addEventListener('pageshow',()=>{if (allowed) preview?.setActive(true);},{signal});
 let stopAccess = () => {};
 if (!cloudConfig) { login.disabled = true; el('login-status').textContent = '管理者ログインは準備中です。設定が完了するとGoogleでログインできます。'; }
 else stopAccess = watchAdminAccess(state=>void access(state));
