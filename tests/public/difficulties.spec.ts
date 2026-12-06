@@ -82,17 +82,17 @@ test('selects Happy Go Round with the supplied video and 678-note normal chart',
   await expect(page.locator('#song-difficulty')).toBeHidden();await expect(page.locator('#chart-info')).toContainText('678 NOTES');
 });
 
-test('selects POJI POJI GO with the supplied video and 782-note normal chart',async({page})=>{
+test('selects POJI POJI GO with the supplied video and 780-note normal chart',async({page})=>{
   await page.goto('/');await expect(page.locator('#song-count')).toHaveText(`${SONGS.length}曲 / 全${SONGS.length}曲`);
   await searchSongs(page,'POJI POJI GO');const card=page.locator('[data-song="poji-poji-go"]');
   await expect(page.locator('.song-card')).toHaveCount(1);
-  await expect(card.locator('.song-meta')).toHaveText('195 BPM · 782 NOTES');
+  await expect(card.locator('.song-meta')).toHaveText('195 BPM · 780 NOTES');
   await expect(card.locator('.song-demo')).toHaveAttribute('href','./game.html?song=poji-poji-go&mode=demo');
   await card.locator('.song-play').click();await expect(page.locator('#restart')).toBeEnabled();
   await expect(page).toHaveURL(/game.html\?song=poji-poji-go$/);
   await expect(page.locator('#song-title')).toHaveText('POJI POJI GO');
   expect(await page.evaluate(()=>(window as any).testVideo.options.videoId)).toBe('F0bagOeDMFc');
-  await expect(page.locator('#song-difficulty')).toBeHidden();await expect(page.locator('#chart-info')).toContainText('782 NOTES');
+  await expect(page.locator('#song-difficulty')).toBeHidden();await expect(page.locator('#chart-info')).toContainText('780 NOTES');
 });
 
 test('selects Yozora With You with the supplied video and 499-note normal chart',async({page})=>{

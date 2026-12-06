@@ -12,13 +12,18 @@ const config=JSON.parse(readFileSync(new URL('../charts/source/game-POJIGO.confi
 it('preserves the supplied POJI POJI GO MIDI, its initial rest and 1.5-beat hold threshold',()=>{
   const midi=readMidi(input),converted=convertMidi(input,config),notes=playableNotes(converted.notes);
   expect(converted).toEqual(chart);expect(bundledChart(POJI_POJI_GO)).toEqual(converted);
-  expect(midi.notes).toHaveLength(797);expect(converted.notes).toHaveLength(797);expect(notes).toHaveLength(782);
-  expect(converted).toMatchObject({videoId:'F0bagOeDMFc',title:'POJI POJI GO',bpm:195.000195,beatOrigin:3.41,startTime:3.717692});
+  expect(midi.notes).toHaveLength(795);expect(converted.notes).toHaveLength(795);expect(notes).toHaveLength(780);
+  expect(midi.notes[0].tick).toBe(2*midi.ppq);
+  expect(converted).toMatchObject({videoId:'F0bagOeDMFc',title:'POJI POJI GO',bpm:195.000195,beatOrigin:3.41,startTime:4.025384});
   expect(converted.tempoChanges).toBeUndefined();expect(config.pitchAliases).toBeUndefined();
-  expect(notes.filter(n=>n.type==='tap'&&!n.gimmick)).toHaveLength(772);
+  expect(notes.filter(n=>n.type==='tap'&&!n.gimmick)).toHaveLength(738);
   expect(notes.filter(n=>n.type==='hold'&&!n.gimmick)).toHaveLength(7);
   expect(notes.filter(n=>n.gimmick==='box')).toHaveLength(3);
-  expect(notes.some(n=>n.gimmick==='dd'||n.gimmick==='slide')).toBe(false);
+  const dd=notes.filter(n=>n.gimmick==='dd');
+  expect(dd).toHaveLength(32);
+  expect(dd.map(note=>note.time)).toEqual(midi.notes.filter(note=>note.pitch===60)
+    .map(note=>Number((midi.secondsAt(note.tick)+config.offsetSeconds).toFixed(9))));
+  expect(notes.some(n=>n.gimmick==='slide')).toBe(false);
   for(const raw of midi.notes.filter(n=>n.pitch<50)){
     const time=Number((midi.secondsAt(raw.tick)+3.41).toFixed(9));
     const note=converted.notes.find(n=>n.time===time&&n.lane===config.lanes[raw.pitch]&&!n.gimmick);
@@ -35,5 +40,5 @@ it('registers only normal difficulty with isolated storage and the authored edit
     expect(bundledChart(POJI_POJI_GO,difficulty)).toBeNull();
   }
   const copy=bundledChart(POJI_POJI_GO)!;copy.notes.length=0;
-  expect(bundledChart(POJI_POJI_GO)!.notes).toHaveLength(797);
+  expect(bundledChart(POJI_POJI_GO)!.notes).toHaveLength(795);
 });
