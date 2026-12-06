@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { api } from '../browser/mock-video';
-import { chartTimingSource, timingNanoseconds } from '../../src/chart-timing';
+import { applyChartTiming, chartTimingSource, timingNanoseconds } from '../../src/chart-timing';
 import { timingData } from '../../src/cloud-timing';
 import { DEFAULT_SONG } from '../../src/songs';
 import { parseChart } from '../../src/chart-data';
@@ -103,6 +103,38 @@ test('saves drafts privately, publishes explicitly, and serves the new timing to
   await publish(page);
   await player.reload();await checkFirstNote(player,7650);
   expect(errors).toEqual([]);await playerContext.close();
+});
+test('shows the current published timing and can recover a legacy origin without importing legacy notes',async({page})=>{
+  const chart=parseChart(readFileSync(new URL('../../src/charts/smg005.json',import.meta.url),'utf8'),true,DEFAULT_SONG);
+  const midi=await chartTimingSource(DEFAULT_SONG.id,chart);
+  const oldPath=DEFAULT_SONG.id;
+  const legacy=(seconds:number)=>({
+    schemaVersion:1,songId:oldPath,videoId:chart.videoId,
+    json:JSON.stringify(applyChartTiming({...chart,notes:chart.notes.slice(0,1)},timingNanoseconds(seconds))),
+    noteCount:1,revision:1,
+  });
+  await seed('draftCharts/'+oldPath,legacy(8.4));
+  await seed('publishedCharts/'+oldPath,legacy(8.25));
+  await seed('publishedCharts/'+midi.documentId,{...timingData(midi,'normal',timingNanoseconds(8.05)),revision:1});
+  await signIn(page);
+  const published=page.locator('#published-timing-info');
+  await expect(page.locator(originInput)).toHaveValue('8.050');
+  await expect(published).toHaveText('現在の公開位置 8.050秒');
+  await expect(page.getByRole('button',{name:'以前の下書き位置（8.400秒）を使う'})).toBeVisible();
+  await page.getByRole('button',{name:'以前の公開位置（8.250秒）を使う'}).click();
+  await expect(page.locator(originInput)).toHaveValue('8.250');
+  await expect(page.locator('#note-count')).toHaveText('508 NOTES');
+  await expect(page.locator('#cloud-status')).toContainText('未保存');
+  await expect(published).toHaveText('現在の公開位置 8.050秒');
+  const adminHeaders={authorization:'Bearer owner'};
+  expect((await fetch(`${documents}/draftCharts/${midi.documentId}`,{headers:adminHeaders})).status).toBe(404);
+  await publish(page);
+  await expect(published).toHaveText('現在の公開位置 8.250秒');
+  await page.reload();
+  await expect(page.locator(originInput)).toHaveValue('8.250');
+  await expect(published).toHaveText('現在の公開位置 8.250秒');
+  const previous=await fetch(`${documents}/publishedCharts/${oldPath}`,{headers:adminHeaders});
+  expect((await previous.json()).fields.json.stringValue).toBe(legacy(8.25).json);
 });
 test('adjusts only the selected difficulty and declines to replace an unsaved timing when asked',async({page})=>{
   await signIn(page);await page.locator('#admin-difficulty').selectOption('easy');

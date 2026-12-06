@@ -4,7 +4,7 @@ import { cloudConfig } from './cloud-config';
 import { loginWithGoogle, logout, watchAdminAccess } from './cloud-auth';
 import type { AccessState } from './cloud-auth';
 import type { User } from 'firebase/auth';
-import { publishDraft, readDraft, saveDraft } from './cloud-store';
+import { publishDraft, readAdminTiming, saveDraft } from './cloud-store';
 import type { SavedTiming } from './cloud-timing';
 import { applyChartTiming, chartOrigin, chartTimingSource, NANOSECONDS, timingNanoseconds } from './chart-timing';
 import type { ChartTimingSource } from './chart-timing';
@@ -30,7 +30,7 @@ let song = findSong(params.get('song')) ?? SONGS[0];
 let difficulty = findDifficulty(params.get('difficulty')) ?? DEFAULT_DIFFICULTY;
 let user: User | null = null, source: ChartTimingSource | null = null, saved: SavedTiming | null = null;
 let preview: ReturnType<typeof mountAdminChartPreview> | null = null;
-let originNs = 0, dirty = false, busy = false, allowed = false, generation = 0;
+let originNs = 0, loadedOriginNs = 0, dirty = false, busy = false, allowed = false, generation = 0;
 const listeners = new AbortController(), signal = listeners.signal;
 const initialTiming = () => timingNanoseconds(chartOrigin(source!.chart));
 const formatTime = (seconds: number) => seconds.toLocaleString('en',{minimumFractionDigits:3,maximumFractionDigits:9,useGrouping:false});
@@ -40,7 +40,7 @@ function controls(): void {
   songSelect.disabled = difficultySelect.disabled = busy || !allowed;
   el<HTMLButtonElement>('admin-preview-open')?.toggleAttribute('disabled', !allowed);
   el<HTMLInputElement>('alignment-origin')?.toggleAttribute('disabled', save.disabled);
-  el('app').querySelectorAll<HTMLButtonElement>('[data-adjust],#alignment-reset').forEach(button => { button.disabled = save.disabled; });
+  el('app').querySelectorAll<HTMLButtonElement>('[data-adjust],#alignment-reset,#legacy-timing-actions button').forEach(button => { button.disabled = save.disabled; });
 }
 function clearEditor(): void {
   preview?.dispose(); preview = null;
@@ -63,6 +63,30 @@ function displayTiming(chart: Chart): void {
   el<HTMLInputElement>('alignment-origin').value = formatTime(originNs/NANOSECONDS);
   el('timing-position-info').textContent = `収録MIDIの開始位置 ${formatTime(chartOrigin(source!.chart))}秒 · 最初のノーツ ${formatTime(chart.startTime)}秒`;
 }
+function displayPublishedTiming(value: number | null): void {
+  const info = el('published-timing-info');
+  info.hidden = value === null;
+  info.textContent = value === null ? '' : `現在の公開位置 ${formatTime(value/NANOSECONDS)}秒`;
+}
+function displayLegacyTiming(draft: number | null, published: number | null, unavailable: boolean): void {
+  const actions = el('legacy-timing-actions');
+  const previous = [
+    {label:'以前の公開位置', value:published},
+    {label:'以前の下書き位置', value:draft === published ? null : draft},
+  ];
+  for (const {label, value} of previous) {
+    if (value === null) continue;
+    const button = document.createElement('button');
+    button.type = 'button'; button.className = 'text-button';
+    button.textContent = `${label}（${formatTime(value/NANOSECONDS)}秒）を使う`;
+    button.addEventListener('click',()=>changeTiming(value));
+    actions.append(button);
+  }
+  const hasValues = actions.childElementCount > 0;
+  el('legacy-timing').hidden = !hasValues && !unavailable;
+  el('legacy-timing-info').hidden = actions.hidden = !hasValues;
+  el('legacy-timing-unavailable').hidden = !unavailable;
+}
 function changeTiming(value: number): void {
   if (busy || !source) return;
   try {
@@ -70,7 +94,7 @@ function changeTiming(value: number): void {
     originNs = value;
     preview?.setChart(chart);
     displayTiming(chart);
-    dirty = originNs !== (saved?.originNs ?? initialTiming());
+    dirty = originNs !== loadedOriginNs;
     status.textContent = dirty ? '開始位置に未保存の変更があります。' : '開始位置を確認できます。';
   } catch (error) {
     status.textContent = errorText(error);
@@ -87,7 +111,7 @@ async function persist(): Promise<SavedTiming> {
   const actor = user!, current = generation;
   const result = await saveDraft(source!, actor, originNs, saved?.revision ?? 0, difficulty);
   if (current !== generation || user?.uid !== actor.uid || !allowed) throw new Error('ログイン状態が変わりました。');
-  saved = result; dirty = false;
+  saved = result; loadedOriginNs = result.originNs; dirty = false;
   status.textContent = `下書きを保存しました（版 ${result.revision}）。`;
   return result;
 }
@@ -104,19 +128,21 @@ async function openEditor(next: Song, requested: Difficulty = difficulty): Promi
     status.textContent = 'この曲の収録MIDI譜面は準備中です。'; return;
   }
   const active = () => current === generation && allowed && user?.uid === actor.uid;
-  let midi: ChartTimingSource, draft: SavedTiming | null, template: string;
+  let midi: ChartTimingSource, timing: Awaited<ReturnType<typeof readAdminTiming>>, template: string;
   let mountPreview: typeof mountAdminChartPreview;
   try {
     const [loaded, view, player] = await Promise.all([chartTimingSource(next.id, chart),import('./admin-timing-template.html?raw'),import('./admin-chart-preview')]);
     if (!active()) return;
     midi = loaded; template = view.default;
     mountPreview = player.mountAdminChartPreview;
-    draft = await readDraft(midi, actor, level);
+    timing = await readAdminTiming(next.id, midi, actor, level);
   } catch (error) { if (active()) status.textContent = errorText(error); return; }
   if (!active()) return;
   const parsed = new DOMParser().parseFromString(template,'text/html');
   el('app').replaceWith(document.importNode(parsed.getElementById('app')!,true));
-  source = midi; saved = draft; originNs = draft?.originNs ?? initialTiming();
+  const {draft, published, legacyDraftOrigin, legacyPublishedOrigin, legacyUnavailable} = timing;
+  const loaded = draft ?? published;
+  source = midi; saved = draft; originNs = loadedOriginNs = loaded?.originNs ?? initialTiming();
   el('timing-song-title').textContent = song.title;
   el('note-count').textContent = `${playableNotes(chart.notes).length} NOTES`;
   const originInput = el<HTMLInputElement>('alignment-origin');
@@ -125,10 +151,14 @@ async function openEditor(next: Song, requested: Difficulty = difficulty): Promi
     button.addEventListener('click',()=>changeTiming(originNs + Number(button.dataset.adjust)*1_000_000));
   });
   el('alignment-reset').addEventListener('click',()=>changeTiming(initialTiming()));
-  const adjusted = draft?.chart ?? chart;
+  const adjusted = loaded?.chart ?? chart;
   preview = mountPreview(el('app'),next,adjusted);
   displayTiming(adjusted);
-  status.textContent = draft ? `下書きの版 ${draft.revision} を読み込みました。` : '収録MIDIの開始位置を読み込みました。';
+  displayPublishedTiming(published?.originNs ?? null);
+  displayLegacyTiming(legacyDraftOrigin,legacyPublishedOrigin,legacyUnavailable);
+  if (draft) status.textContent = `下書きの版 ${draft.revision} を読み込みました。`;
+  else if (published) status.textContent = `公開版 ${published.revision} の開始位置を読み込みました。`;
+  else status.textContent = '収録MIDIの開始位置を読み込みました。';
   const url = new URL(location.href); url.searchParams.set('song',song.id); url.searchParams.set('difficulty',difficulty); history.replaceState(null,'',url);
   controls();
 }
@@ -169,7 +199,10 @@ publish.addEventListener('click', () => void perform(async () => {
   const current = generation, actor = user!;
   const snapshot = dirty || !saved ? await persist() : saved;
   const revision = await publishDraft(source!,actor,snapshot,difficulty);
-  if (current === generation) status.textContent = `公開しました（公開版 ${revision}）。`;
+  if (current === generation) {
+    displayPublishedTiming(snapshot.originNs);
+    status.textContent = `公開しました（公開版 ${revision}）。`;
+  }
 }), {signal});
 function switchChart(next: Song, level: Difficulty): void {
   if (dirty && !confirm('未保存の変更があります。保存せずに譜面を切り替えますか？')) {

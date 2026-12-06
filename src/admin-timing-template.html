@@ -16,7 +16,13 @@
         <button id="alignment-reset" type="button" class="text-button">MIDIの開始位置に戻す</button>
       </div>
       <p id="timing-position-info" class="field-help"></p>
+      <p id="published-timing-info" class="field-help" hidden></p>
       <p class="field-help">＋でノーツ全体を遅らせ、−で早めます。公開した開始位置は、この収録譜面の版に適用されます。</p>
+      <div id="legacy-timing" hidden>
+        <p id="legacy-timing-info" class="field-help">以前の管理画面で保存した秒数を、現在のMIDI譜面で試せます。確認後に保存または公開してください。</p>
+        <div id="legacy-timing-actions" class="admin-timing-actions" hidden></div>
+        <p id="legacy-timing-unavailable" class="field-help" hidden>以前の開始位置の一部を取得できませんでした。必要なときはページを開き直してください。</p>
+      </div>
     </section>
     <section class="panel" aria-labelledby="chart-preview-title">
       <h2 id="chart-preview-title">譜面の再生確認</h2>
