@@ -36,6 +36,20 @@ test('FTP output serves all registered songs, settings and administrator entry b
   expect(errors).toEqual([]);expect(badAssets).toEqual([]);
 });
 
+test('links to the site information and identifies the game as fan-made',async({page})=>{
+  await page.goto('./');
+  await expect(page.locator('header').getByText('非公式ファンメイド',{exact:true})).toBeVisible();
+  await page.locator('footer').getByRole('link',{name:'このサイトについて'}).click();
+  await expect(page).toHaveURL(/\/rhythm\/about.html$/);
+  await expect(page.getByRole('heading',{name:'データの取り扱い'})).toBeVisible();
+  await expect(page.getByRole('link',{name:'@zdugngn'})).toHaveAttribute('href','https://x.com/zdugngn');
+  await page.getByRole('link',{name:'選曲へ'}).click();
+  await expect(page).toHaveURL(/\/rhythm\/$/);
+  await page.locator('.song-play').first().click();
+  await expect(page.locator('header').getByText('非公式ファンメイド',{exact:true})).toBeVisible();
+  await expect(page.locator('#song-artist')).toContainText('YouTube公式MV');
+});
+
 test('static metadata and OGP image use the Sakura address without requiring JavaScript',async({request})=>{
   for(const [file,imageFile] of [['index.html','ogp-v3.png'],['game.html','ogp-v2.png']]){
     const response=await request.get(file);expect(response.status()).toBe(200);

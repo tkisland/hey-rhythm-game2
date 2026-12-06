@@ -15,6 +15,7 @@ beforeEach(() => {
   mkdirSync(join(root, 'dist/assets'), {recursive:true});
   mkdirSync(join(root, 'dist/.vite'), {recursive:true});
   put('index.html', '<h1>Select music</h1>'); put('game.html', '<canvas></canvas>'); put('admin.html', '<button>Sign in</button>');put('rankings.html','<h1>Ranking</h1>');put('moderation.html','<h1>Moderation sign in</h1>');
+  put('about.html', '<h1>About this site</h1>');
   const manifest = Object.fromEntries(['index','game','admin','rankings','moderation'].map(name => [`${name}.html`, {file:`assets/${name}.js`}]));
   put('.vite/manifest.json',JSON.stringify(manifest));
   for (const name of ['index','game','admin','rankings','moderation']) put(`assets/${name}.js`,'console.log(1);');
@@ -46,7 +47,7 @@ it('rejects draft storage and editing controls embedded in shared assets or HTML
   }
 });
 it('rejects an incomplete public artifact', () => {
-  rmSync(join(root, 'dist/game.html')); expect(verify).toThrow('Missing public page');
+  rmSync(join(root, 'dist/about.html')); expect(verify).toThrow('Missing public page: about.html');
 });
 it('refuses to publish the test project or emulator configuration', () => {
   put('assets/admin.js','demo-hey-rtm'); expect(verify).toThrow('Emulator configuration must not be published');

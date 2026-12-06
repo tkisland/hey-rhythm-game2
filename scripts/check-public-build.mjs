@@ -7,7 +7,9 @@ function files(directory) {
     return entry.isDirectory() ? files(path) : [path];
   });
 }
-const output = files('dist'), pages = ['index.html','game.html','admin.html','rankings.html','moderation.html'];
+const output = files('dist');
+const scriptedPages = ['index.html','game.html','admin.html','rankings.html','moderation.html'];
+const pages = [...scriptedPages, 'about.html'];
 for (const page of pages) if (!output.includes(join('dist', page))) throw new Error(`Missing public page: ${page}`);
 if (output.includes(join('dist','editor.html'))) throw new Error('Admin asset in public output: standalone local editor');
 const manifest = JSON.parse(readFileSync('dist/.vite/manifest.json','utf8'));
@@ -22,7 +24,7 @@ function graph(entry, dynamic = false, result = new Set()) {
 const privateMarkers = ['record-toggle','hey-rhythm-editor-v1','hey-rhythm-custom-chart-v1','id="open-editor"','id="chart-source"','id="bpm"','id="start-time"','id="debug-toggle"','<!-- admin:start -->','譜面エディター','保存譜面で遊ぶ','練習譜面で遊ぶ'];
 privateMarkers.push('id="offset"','id="input-offset"','id="sound-toggle"','id="sound-delay"','id="auto-calibrate"','id="timing-reset"');
 for (const page of pages) {
-  const chunks = [...graph(page)].map(key => manifest[key].file);
+  const chunks = scriptedPages.includes(page) ? [...graph(page)].map(key => manifest[key].file) : [];
   for (const file of [page,...chunks]) {
     const text = content(file);
     const markers = page === 'admin.html' || page === 'moderation.html' ? ['record-toggle'] : privateMarkers;
@@ -30,7 +32,7 @@ for (const page of pages) {
   }
 }
 const referenced = new Set(pages);
-for (const page of pages) for (const key of graph(page,true)) {
+for (const page of scriptedPages) for (const key of graph(page,true)) {
   referenced.add(manifest[key].file);
   for (const file of manifest[key].css ?? []) referenced.add(file);
 }
