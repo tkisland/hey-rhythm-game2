@@ -2,6 +2,7 @@
   "videoId": "1U2GKdo1yMI",
   "title": "MAGNET",
   "offsetSeconds": 4.5,
+  "pitchAliases": { "72": 60 },
   "lanes": {
     "38": 0,
     "39": 0,
