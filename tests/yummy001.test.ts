@@ -20,13 +20,15 @@ it('converts the supplied MIDI at video time 7 with only the unassigned pitch om
   expect(converted).toMatchObject({ videoId: '5c1vfetSi8E', bpm: 150, startTime: 7, beatOrigin: 7 });
   expect(converted.notes[0]).toMatchObject({ time: 7, lane: 0, type: 'tap' });
   const notes = playableNotes(converted.notes);
-  expect(notes).toHaveLength(557);
+  expect(notes).toHaveLength(553);
   expect(notes.filter(note => note.time === 132.6)).toEqual([expect.objectContaining({ gimmick: 'box' })]);
   expect(notes.filter(note => note.gimmick === 'box')).toHaveLength(2);
   expect(notes.filter(note => note.gimmick === 'slide')).toHaveLength(2);
+  expect(notes.filter(note => note.gimmick === 'dd').map(note => note.time))
+    .toEqual([50.6, 51, 51.8, 52.2, 53, 53.4, 54.2, 54.6, 202.2, 203]);
   const game = autoplayChart(converted);
   expect(game.finished).toBe(true);
-  expect(game.counts).toEqual({ PERFECT: 557, GREAT: 0, GOOD: 0, MISS: 0 });
+  expect(game.counts).toEqual({ PERFECT: 553, GREAT: 0, GOOD: 0, MISS: 0 });
 });
 
 it('offers only normal and adds the song to the next daily rotation', () => {
