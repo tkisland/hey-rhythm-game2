@@ -3024,56 +3024,56 @@
       "time": 168.97536,
       "lane": 3,
       "type": "hold",
-      "endTime": 170.65368
+      "endTime": 170.548785
     },
     {
       "id": 499,
       "time": 170.65368,
       "lane": 1,
       "type": "hold",
-      "endTime": 172.332
+      "endTime": 172.227105
     },
     {
       "id": 500,
       "time": 172.332,
       "lane": 4,
       "type": "hold",
-      "endTime": 174.01032
+      "endTime": 173.905425
     },
     {
       "id": 501,
       "time": 174.01032,
       "lane": 5,
       "type": "hold",
-      "endTime": 175.68864
+      "endTime": 175.583745
     },
     {
       "id": 502,
       "time": 175.68864,
       "lane": 0,
       "type": "hold",
-      "endTime": 177.346855125
+      "endTime": 177.262065
     },
     {
       "id": 503,
       "time": 177.36696,
       "lane": 4,
       "type": "hold",
-      "endTime": 179.04528
+      "endTime": 178.940385
     },
     {
       "id": 504,
       "time": 179.04528,
       "lane": 3,
       "type": "hold",
-      "endTime": 180.7236
+      "endTime": 180.618705
     },
     {
       "id": 505,
       "time": 180.7236,
       "lane": 1,
       "type": "hold",
-      "endTime": 182.40192
+      "endTime": 182.297025
     },
     {
       "id": 506,
@@ -3590,19 +3590,19 @@
     {
       "id": 589,
       "time": 207.9963,
-      "lane": 1,
+      "lane": 0,
       "type": "tap"
     },
     {
       "id": 590,
       "time": 208.20609,
-      "lane": 1,
+      "lane": 0,
       "type": "tap"
     },
     {
       "id": 591,
       "time": 208.41588,
-      "lane": 2,
+      "lane": 1,
       "type": "tap"
     },
     {
@@ -3615,7 +3615,7 @@
     {
       "id": 593,
       "time": 208.62567,
-      "lane": 2,
+      "lane": 1,
       "type": "tap"
     },
     {
@@ -3633,273 +3633,279 @@
     {
       "id": 596,
       "time": 209.25504,
-      "lane": 0,
-      "type": "tap"
+      "lane": 2,
+      "type": "tap",
+      "gimmick": "dd"
     },
     {
       "id": 597,
-      "time": 209.25504,
-      "lane": 4,
-      "type": "hold",
-      "endTime": 209.88441
+      "time": 209.67462,
+      "lane": 2,
+      "type": "tap",
+      "gimmick": "dd"
     },
     {
       "id": 598,
-      "time": 209.67462,
-      "lane": 1,
-      "type": "tap"
+      "time": 210.0942,
+      "lane": 2,
+      "type": "tap",
+      "gimmick": "dd"
     },
     {
       "id": 599,
-      "time": 210.0942,
+      "time": 210.51378,
       "lane": 2,
-      "type": "tap"
+      "type": "tap",
+      "gimmick": "dd"
     },
     {
       "id": 600,
-      "time": 210.0942,
-      "lane": 5,
-      "type": "hold",
-      "endTime": 210.72357
-    },
-    {
-      "id": 601,
-      "time": 210.51378,
-      "lane": 1,
-      "type": "tap"
-    },
-    {
-      "id": 602,
       "time": 210.93336,
       "lane": 4,
       "type": "tap"
     },
     {
-      "id": 603,
+      "id": 601,
       "time": 211.14315,
       "lane": 4,
       "type": "tap"
     },
     {
-      "id": 604,
+      "id": 602,
       "time": 211.35294,
       "lane": 1,
       "type": "tap"
     },
     {
-      "id": 605,
+      "id": 603,
       "time": 211.77252,
       "lane": 4,
       "type": "tap"
     },
     {
-      "id": 606,
+      "id": 604,
       "time": 211.98231,
       "lane": 4,
       "type": "tap"
     },
     {
-      "id": 607,
+      "id": 605,
       "time": 212.1921,
       "lane": 1,
       "type": "tap"
     },
     {
-      "id": 608,
+      "id": 606,
       "time": 212.61168,
       "lane": 5,
       "type": "tap"
     },
     {
-      "id": 609,
+      "id": 607,
       "time": 213.03126,
       "lane": 4,
       "type": "tap"
     },
     {
-      "id": 610,
+      "id": 608,
       "time": 213.45084,
       "lane": 3,
       "type": "tap"
     },
     {
-      "id": 611,
+      "id": 609,
       "time": 213.87042,
       "lane": 4,
       "type": "tap"
     },
     {
-      "id": 612,
+      "id": 610,
       "time": 214.29,
       "lane": 3,
       "type": "tap"
     },
     {
-      "id": 613,
+      "id": 611,
       "time": 214.49979,
       "lane": 3,
       "type": "tap"
     },
     {
-      "id": 614,
+      "id": 612,
       "time": 214.70958,
       "lane": 0,
       "type": "tap"
     },
     {
-      "id": 615,
+      "id": 613,
       "time": 215.12916,
       "lane": 3,
       "type": "tap"
     },
     {
-      "id": 616,
+      "id": 614,
       "time": 215.33895,
       "lane": 3,
       "type": "tap"
     },
     {
-      "id": 617,
+      "id": 615,
       "time": 215.54874,
       "lane": 2,
       "type": "tap"
     },
     {
-      "id": 618,
+      "id": 616,
       "time": 215.96832,
       "lane": 3,
       "type": "tap"
     },
     {
-      "id": 619,
+      "id": 617,
       "time": 216.3879,
       "lane": 1,
       "type": "tap"
     },
     {
-      "id": 620,
+      "id": 618,
       "time": 216.80748,
       "lane": 4,
       "type": "tap"
     },
     {
-      "id": 621,
+      "id": 619,
       "time": 217.01727,
       "lane": 4,
       "type": "tap"
     },
     {
-      "id": 622,
+      "id": 620,
       "time": 217.22706,
       "lane": 1,
       "type": "tap"
     },
     {
-      "id": 623,
+      "id": 621,
       "time": 217.64664,
       "lane": 5,
       "type": "tap"
     },
     {
-      "id": 624,
+      "id": 622,
       "time": 218.06622,
       "lane": 4,
       "type": "tap"
     },
     {
-      "id": 625,
+      "id": 623,
       "time": 218.90538,
       "lane": 0,
       "type": "tap"
     },
     {
-      "id": 626,
+      "id": 624,
       "time": 218.90538,
       "lane": 5,
       "type": "tap"
     },
     {
-      "id": 627,
+      "id": 625,
       "time": 219.11517,
       "lane": 1,
       "type": "tap"
     },
     {
-      "id": 628,
+      "id": 626,
       "time": 219.11517,
       "lane": 4,
       "type": "tap"
     },
     {
-      "id": 629,
+      "id": 627,
       "time": 220.16412,
       "lane": 2,
       "type": "tap"
     },
     {
-      "id": 630,
+      "id": 628,
       "time": 220.37391,
       "lane": 3,
       "type": "tap"
     },
     {
-      "id": 631,
+      "id": 629,
       "time": 220.5837,
       "lane": 2,
       "type": "tap"
     },
     {
-      "id": 632,
+      "id": 630,
       "time": 221.42286,
       "lane": 4,
       "type": "tap"
     },
     {
-      "id": 633,
+      "id": 631,
       "time": 221.84244,
       "lane": 1,
       "type": "tap"
     },
     {
-      "id": 634,
+      "id": 632,
       "time": 222.26202,
       "lane": 5,
       "type": "tap"
     },
     {
-      "id": 635,
+      "id": 633,
       "time": 222.47181,
       "lane": 0,
       "type": "tap"
     },
     {
-      "id": 636,
+      "id": 634,
       "time": 222.6816,
       "lane": 4,
       "type": "tap"
     },
     {
-      "id": 637,
+      "id": 635,
       "time": 223.10118,
       "lane": 1,
       "type": "tap"
     },
     {
-      "id": 638,
+      "id": 636,
       "time": 223.52076,
       "lane": 3,
       "type": "tap"
     },
     {
-      "id": 639,
+      "id": 637,
       "time": 223.94034,
       "lane": 2,
       "type": "tap"
     },
     {
-      "id": 640,
+      "id": 638,
       "time": 224.35992,
       "lane": 0,
+      "type": "tap",
+      "gimmick": "box",
+      "boxId": 3
+    },
+    {
+      "id": 639,
+      "time": 224.35992,
+      "lane": 1,
+      "type": "tap",
+      "gimmick": "box",
+      "boxId": 3
+    },
+    {
+      "id": 640,
+      "time": 224.35992,
+      "lane": 2,
       "type": "tap",
       "gimmick": "box",
       "boxId": 3
@@ -3907,7 +3913,7 @@
     {
       "id": 641,
       "time": 224.35992,
-      "lane": 1,
+      "lane": 3,
       "type": "tap",
       "gimmick": "box",
       "boxId": 3
@@ -3915,29 +3921,13 @@
     {
       "id": 642,
       "time": 224.35992,
-      "lane": 2,
-      "type": "tap",
-      "gimmick": "box",
-      "boxId": 3
-    },
-    {
-      "id": 643,
-      "time": 224.35992,
-      "lane": 3,
-      "type": "tap",
-      "gimmick": "box",
-      "boxId": 3
-    },
-    {
-      "id": 644,
-      "time": 224.35992,
       "lane": 4,
       "type": "tap",
       "gimmick": "box",
       "boxId": 3
     },
     {
-      "id": 645,
+      "id": 643,
       "time": 224.35992,
       "lane": 5,
       "type": "tap",

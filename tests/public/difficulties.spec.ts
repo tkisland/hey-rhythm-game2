@@ -180,7 +180,7 @@ test('selects MAGNET and judges the first note at 4.5 seconds', async ({page}) =
   await page.goto('/');
   await searchSongs(page, 'MAGNET');
   const card = page.locator('[data-song="magnet"]');
-  await expect(card.locator('.song-meta')).toHaveText('143 BPM · 630 NOTES');
+  await expect(card.locator('.song-meta')).toHaveText('143 BPM · 628 NOTES');
   await card.locator('.song-play').click();
   await expect(page).toHaveURL(/game\.html\?song=magnet$/);
   await expect(page.locator('#play-start')).toBeEnabled();
