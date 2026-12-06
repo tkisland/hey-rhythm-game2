@@ -36,7 +36,7 @@
       "time": 3.07692,
       "lane": 3,
       "type": "hold",
-      "endTime": 4.4230725
+      "endTime": 4.32691875
     },
     {
       "id": 6,
@@ -1247,7 +1247,7 @@
     {
       "id": 206,
       "time": 67.69224,
-      "lane": 1,
+      "lane": 4,
       "type": "tap"
     },
     {
@@ -1277,26 +1277,30 @@
     {
       "id": 211,
       "time": 70.76916,
-      "lane": 4,
-      "type": "tap"
+      "lane": 2,
+      "type": "tap",
+      "gimmick": "dd"
     },
     {
       "id": 212,
       "time": 70.9614675,
-      "lane": 3,
-      "type": "tap"
+      "lane": 2,
+      "type": "tap",
+      "gimmick": "dd"
     },
     {
       "id": 213,
       "time": 71.153775,
-      "lane": 1,
-      "type": "tap"
+      "lane": 2,
+      "type": "tap",
+      "gimmick": "dd"
     },
     {
       "id": 214,
       "time": 71.3460825,
       "lane": 2,
-      "type": "tap"
+      "type": "tap",
+      "gimmick": "dd"
     },
     {
       "id": 215,
