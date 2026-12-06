@@ -64,6 +64,11 @@ describe('hold endpoint judgement and chord scoring', () => {
     expect(engine.baseScore).toBe(0); expect(engine.release(0, 11.3)).toEqual([]);
     expect(engine.counts.MISS).toBe(1);
   });
+  it('keeps a held note releasable when the video has not reached its tail', () => {
+    const engine = game(); engine.input(0, 10);
+    expect(engine.advance(11.26, held(0), 10.95)).toEqual([]);
+    expect(engine.release(0, 11)).toMatchObject([{judgement:'PERFECT'}]);
+  });
   it('skips an active hold on forward seek and resets on backwards seek', () => {
     const engine = game([hold(), { id: 2, type: 'tap', time: 15, lane: 3 }]);
     engine.input(0, 10); engine.seek(10.5, false);

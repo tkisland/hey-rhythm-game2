@@ -4,6 +4,8 @@ import {anonymousPlayId} from './anonymous-play-id';
 import type {RankingBoard,RankingResult} from './ranking-api';
 import type {Difficulty} from './difficulties';
 
+interface PreparedPlay {token:string;collectStatistics:boolean}
+
 export function mountResultRanking(songId:string,difficulty:Difficulty,json:string) {
   const section=document.getElementById('result-ranking')!;
   const resultPanel=document.getElementById('result')!;
@@ -17,6 +19,7 @@ export function mountResultRanking(songId:string,difficulty:Difficulty,json:stri
   const cancelButton=document.querySelector<HTMLButtonElement>('#ranking-cancel')!;
   const button=document.querySelector<HTMLButtonElement>('#ranking-submit')!;
   const status=document.getElementById('ranking-status')!;
+  const statisticsStatus=document.getElementById('result-statistics-status')!;
   const panelStatus=document.getElementById('ranking-panel-status')!;
   const list=document.getElementById('ranking-entries') as HTMLOListElement;
   const controller=new AbortController();
@@ -33,7 +36,8 @@ export function mountResultRanking(songId:string,difficulty:Difficulty,json:stri
   keyGrid.replaceChildren(...keys);
   let draft='';
   let generation=0,alive=true,token:string|null=null,result:RankingResult|null=null,invalid='',submitted=false,busy=false;
-  let preparation:Promise<void>=Promise.resolve(),started=false,collectStatistics=false;
+  let preparation:Promise<PreparedPlay|null>=Promise.resolve(null),started=false;
+  let resultRequests=new AbortController();
   const board:Promise<RankingBoard>=chartHash(json).then(hash=>rankingBoard(songId,difficulty,hash));
   const errorText=(error:unknown)=>error instanceof RankingError?error.message:'ランキングを利用できません。';
   let preparationError='';
@@ -77,10 +81,11 @@ export function mountResultRanking(songId:string,difficulty:Difficulty,json:stri
     }
   },listener);
   function reset():void {
+    resultRequests.abort();resultRequests=new AbortController();
     generation++;token=null;result=null;invalid='';submitted=false;busy=false;preparationError='';section.hidden=true;
     panel.close();openButton.hidden=true;openButton.disabled=false;draft='';renderName();
-    list.replaceChildren();registrationStatus('');
-    started=false;collectStatistics=false;preparation=Promise.resolve();
+    list.replaceChildren();registrationStatus('');statisticsStatus.hidden=true;
+    started=false;preparation=Promise.resolve(null);
   }
   function start():void {
     if(started || !alive || invalid)return;
@@ -89,10 +94,13 @@ export function mountResultRanking(songId:string,difficulty:Difficulty,json:stri
       try {
         const [{enabled,statisticsEnabled},currentBoard]=await Promise.all([rankingStatus(),board]);
         if(!enabled)throw new RankingError('not_configured','ランキングは準備中です。');
-        if(!alive || current!==generation)return;
+        if(!alive || current!==generation)return null;
         const next=await startRanking(currentBoard);
-        if(alive && current===generation){token=next;collectStatistics=statisticsEnabled;}
-      }catch(error){if(alive && current===generation)preparationError=errorText(error);}
+        return {token:next,collectStatistics:statisticsEnabled};
+      }catch(error){
+        if(alive && current===generation)preparationError=errorText(error);
+        return null;
+      }
     })();
   }
   async function refresh(current:number,highlight?:string):Promise<void> {
@@ -119,7 +127,7 @@ export function mountResultRanking(songId:string,difficulty:Difficulty,json:stri
     cancelButton.focus();
     renderName();
     registrationStatus('登録しています…');
-    void submitRanking(playToken,name,playResult).then(response=>{
+    void submitRanking(playToken,name,playResult,resultRequests.signal).then(response=>{
       if(!alive || current!==generation)return;
       lockRegistration();
       registrationStatus(`${response.entry.name} で登録しました！ ${response.rank}位`);
@@ -139,31 +147,38 @@ export function mountResultRanking(songId:string,difficulty:Difficulty,json:stri
     start,
     restart:reset,
     invalidate(reason:string){if(!result)invalid ||= reason;},
-    clear(){panel.close();section.hidden=true;result=null;},
+    clear(){panel.close();section.hidden=true;statisticsStatus.hidden=true;result=null;},
     async recordCompletion(value:RankingResult):Promise<void>{
       const current=generation;
       if(!started || invalid)return;
-      await preparation;
-      if(alive && current===generation && collectStatistics && token && !invalid) {
-        await submitPlayStatistics(token,value,anonymousPlayId()).catch(()=>{/* Statistics never blocks results. */});
+      const play=await preparation;
+      if(!alive || !play?.collectStatistics)return;
+      try {
+        // The completed play still counts if the player immediately starts another.
+        await submitPlayStatistics(play.token,value,anonymousPlayId(),controller.signal);
+      } catch {
+        if(!alive || current!==generation)return;
+        statisticsStatus.textContent='今回のプレイ回数の記録を確認できませんでした。';
+        statisticsStatus.hidden=false;
       }
     },
     async show(value:RankingResult,eligible:boolean):Promise<void>{
       const current=generation;result=value;section.hidden=false;openButton.hidden=true;status.textContent='ランキングを確認しています…';
       if(!started)invalid ||= '再生開始を確認できませんでした。もういちどプレイしてください。';
       if(!eligible)invalid ||= 'シークや再生速度の変更があるプレイは登録できません。';
-      await preparation;
+      const play=await preparation;
       if(!alive || current!==generation)return;
+      token=play?.token ?? null;
       openButton.hidden=!token || !!invalid;
       status.textContent=preparationError || invalid || '英数字3〜6文字の名前で登録できます。';
       const initialStatus=status.textContent;
       if(token){try{await refresh(current);}catch(error){if(alive && current===generation && status.textContent===initialStatus)status.textContent=errorText(error);}}
     },
     async share(value:RankingResult):Promise<string>{
-      const current=generation;await preparation;
-      if(!alive||current!==generation||!token||invalid)throw new RankingError('share_unavailable','画像付き共有を準備できません。');
-      return createSharedResult(token,value);
+      const current=generation,play=await preparation;
+      if(!alive||current!==generation||!play||invalid)throw new RankingError('share_unavailable','画像付き共有を準備できません。');
+      return createSharedResult(play.token,value,resultRequests.signal);
     },
-    destroy(){alive=false;generation++;controller.abort();panel.close();},
+    destroy(){alive=false;generation++;controller.abort();resultRequests.abort();panel.close();},
   };
 }

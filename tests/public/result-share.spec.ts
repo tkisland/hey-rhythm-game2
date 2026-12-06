@@ -77,6 +77,36 @@ test('Biscuit Case shares its own title and play link and distinguishes skipped 
   expect(link.searchParams.get('text')!.split('\n').at(-1)).not.toContain('sync=');
 });
 
+test('late buffering preserves a combo and eligibility for a result image',async({page})=>{
+  await begin(page);
+  await page.clock.runFor(7618);await page.keyboard.press('l');
+  await expect(page.locator('#combo')).toHaveText('1');
+  await page.clock.runFor(250);
+  await page.evaluate(()=>{
+    const video=(window as any).testVideo;
+    video.time=video.getCurrentTime();video.liveClock=false;
+  });
+  await page.clock.runFor(490);
+  await expect(page.locator('#combo')).toHaveText('1');
+  await page.evaluate(()=>{
+    const video=(window as any).testVideo;
+    video.time+=.02;video.setState(3);
+  });
+  await page.clock.runFor(20);
+  await expect(page.locator('#game-notice')).not.toContainText('シーク');
+  const untilSecondNote=await page.evaluate(()=>{
+    const video=(window as any).testVideo;
+    video.liveClock=true;video.playVideo();
+    return Math.round((8.011445-video.getCurrentTime())*1000);
+  });
+  await page.clock.runFor(untilSecondNote);await page.keyboard.press('k');
+  await expect(page.locator('#combo')).toHaveText('2');
+  await page.clock.fastForward(220000);await page.clock.runFor(1700);
+  await expect(page.locator('#result-combo')).toHaveText('2');
+  await expect(page.locator('#ranking-name-open')).toBeVisible();
+  await expect(page.locator('#result-share')).toHaveAttribute('href',/id%3D/);
+});
+
 test('a failed share can retry without blocking ranking or publishing a numeric result URL',async({page})=>{
   let attempts=0;
   await page.route('**/api/ranking.php?action=share',r=>r.fulfill(++attempts===1?{status:503,json:{ok:false,code:'unavailable',message:'retry'}}:{json:{ok:true,id:'c'.repeat(32)}}));
@@ -85,6 +115,39 @@ test('a failed share can retry without blocking ranking or publishing a numeric 
   expect(new URL(new URL((await share.getAttribute('href'))!).searchParams.get('text')!.split('\n').at(-1)!).pathname).toBe('/rhythm/game.html');
   await page.locator('#result-share-retry').click();await expect.poll(()=>share.getAttribute('href')).toContain('id%3D'+'c'.repeat(32));
   await expect(page.locator('#result-share-status')).toBeHidden();
+});
+
+test('an early result retries statistics, sharing and ranking with the original payloads',async({page})=>{
+  await page.route('**/api/ranking.php?action=status',route=>route.fulfill({json:{ok:true,enabled:true,statisticsEnabled:true}}));
+  const requests=new Map<string,unknown[]>();
+  const success={statistics:{collected:true},share:{id:'f'.repeat(32)},submit:{entry:{id:'1',name:'TEST',score:0,maxCombo:0,createdAt:1},rank:1}};
+  for(const action of ['statistics','share','submit'] as const){
+    const sent:unknown[]=[];requests.set(action,sent);
+    await page.route('**/api/ranking.php?action='+action,route=>{
+      sent.push(route.request().postDataJSON());
+      return route.fulfill(sent.length===1 ? {status:422,json:{ok:false,code:'too_early',retryAfterSeconds:3}} : {json:{ok:true,...success[action]}});
+    });
+  }
+  await begin(page);
+  const firstStatistics=page.waitForResponse(r=>r.url().includes('action=statistics') && r.status()===422);
+  const firstShare=page.waitForResponse(r=>r.url().includes('action=share') && r.status()===422);
+  await page.clock.fastForward(220000);await page.clock.runFor(1700);
+  await (await firstStatistics).finished();await (await firstShare).finished();
+  await expect(page.locator('#result-statistics-status')).toBeHidden();
+  await expect(page.locator('#result-share-retry')).toBeHidden();
+  const firstSubmit=page.waitForResponse(r=>r.url().includes('action=submit') && r.status()===422);
+  await page.locator('#ranking-name-open').click();await page.keyboard.type('TEST');await page.locator('#ranking-submit').click();
+  await (await firstSubmit).finished();
+  await expect(page.locator('#ranking-panel-status')).toHaveText('登録しています…');
+  for(const sent of requests.values())expect(sent).toHaveLength(1);
+  await page.clock.runFor(3200);
+  await expect(page.locator('#ranking-status')).toContainText('TEST で登録しました！');
+  await expect(page.locator('#result-share')).toHaveAttribute('href',/id%3D/);
+  await expect.poll(()=>requests.get('statistics')?.length).toBe(2);
+  for(const sent of requests.values()){
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toEqual(sent[0]);
+  }
 });
 
 test('a delayed share response cannot replace the next play result',async({page})=>{
@@ -100,6 +163,29 @@ test('a delayed share response cannot replace the next play result',async({page}
   await page.clock.runFor(32);await expect(page.locator('#result-share')).not.toHaveAttribute('href',/.+/);
   await page.clock.fastForward(220000);await page.clock.runFor(1700);
   await expect.poll(()=>page.locator('#result-share').getAttribute('href')).toContain('id%3D'+'e'.repeat(32));
+});
+
+test('replay keeps a completed statistics retry and cancels the old image retry',async({page})=>{
+  await page.route('**/api/ranking.php?action=status',route=>route.fulfill({json:{ok:true,enabled:true,statisticsEnabled:true}}));
+  let starts=0,shareAttempts=0;
+  const statisticsTokens:string[]=[];
+  const early={status:422,json:{ok:false,code:'too_early',retryAfterSeconds:3}};
+  await page.route('**/api/ranking.php?action=start',route=>route.fulfill({json:{ok:true,token:String(++starts).repeat(64)}}));
+  await page.route('**/api/ranking.php?action=share',route=>{shareAttempts++;return route.fulfill(early);});
+  await page.route('**/api/ranking.php?action=statistics',route=>{
+    statisticsTokens.push(route.request().postDataJSON().token);
+    return route.fulfill(statisticsTokens.length===1 ? early : {json:{ok:true,collected:true}});
+  });
+  await begin(page);
+  const firstShare=page.waitForResponse(response=>response.url().includes('action=share'));
+  const firstStatistics=page.waitForResponse(response=>response.url().includes('action=statistics'));
+  await page.clock.fastForward(220000);await page.clock.runFor(1700);
+  await (await firstShare).finished();await (await firstStatistics).finished();
+  await replay(page);await page.clock.runFor(3200);
+  await expect.poll(()=>statisticsTokens.length).toBe(2);
+  expect(statisticsTokens).toEqual(['1'.repeat(64),'1'.repeat(64)]);
+  expect(shareAttempts).toBe(1);
+  await expect(page.locator('#result-share')).not.toHaveAttribute('href',/.+/);
 });
 
 test('collects a zero-score finish without registration and tolerates unavailable storage and an API error',async({page})=>{
@@ -124,6 +210,7 @@ test('collects a zero-score finish without registration and tolerates unavailabl
   expect(registered).toBe(false);
   await expect(page.locator('#ranking-name-open')).toBeVisible();
   await expect(page.locator('#result-share')).toHaveAttribute('href',/id%3D/);
+  await expect(page.locator('#result-statistics-status')).toContainText('プレイ回数の記録を確認できませんでした');
 
   await replay(page);
   await page.clock.fastForward(220000);

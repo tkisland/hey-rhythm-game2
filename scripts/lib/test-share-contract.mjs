@@ -10,7 +10,10 @@ export async function testSharedResults({api,docker,sql,start,perfect,miss,board
   const phpRun=source=>docker(['exec','-i',php,'php'],{input:`<?php ${source}`});
   const budget=()=>JSON.parse(phpRun("echo file_get_contents('/private/share-cache/.generation.json');"));
   const early=(await api('start',board)).token;
-  await api('share',{token:early,...perfect},422);
+  const tooEarly=await api('share',{token:early,...perfect},422);
+  assert.equal(tooEarly.code,'too_early');assert.ok(Number.isInteger(tooEarly.retryAfterSeconds) && tooEarly.retryAfterSeconds>0);
+  assert.equal((await api('submit',{token:early,name:'EARLY',...perfect},422)).code,'too_early');
+  assert.equal(query(`SELECT COUNT(*) FROM rhythm_shared_results WHERE token_hash='${hash(early)}'`),'0');
   await api('share',{token:'0'.repeat(64),...perfect},410);
   const token=await start(board),before=query('SELECT COUNT(*) FROM rhythm_entries');
   await api('share',{token,...perfect,score:2147483647},422);

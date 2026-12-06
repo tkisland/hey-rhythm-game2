@@ -61,16 +61,24 @@ export class VideoClock {
     if (valid && previous) {
       const delta = raw - previous.rawTime;
       const wasPlaying = previous.state === PLAYER_STATE.PLAYING;
+      const wasBuffering = previous.state === PLAYER_STATE.BUFFERING;
       // Compare sparse API updates with elapsed time since the LAST FRESH update,
       // not the last animation frame. A normal 250ms update must not look like a seek.
-      const expected = wasPlaying ? this.anchor.time + Math.max(0, (wallMs - this.anchor.wall) / 1000) * this.predictionRate : previous.rawTime;
-      const tolerance = wasPlaying || stateChanged ? CLOCK_LIMITS.seek : CLOCK_LIMITS.backwards;
-      const reportedExpected = wasPlaying ? this.anchor.time + Math.max(0,(wallMs-this.anchor.wall)/1000)*previous.rate : previous.rawTime;
-      const discontinuity = fresh && Math.min(Math.abs(raw-expected),Math.abs(raw-reportedExpected)) > tolerance;
+      const sinceAnchor = Math.max(0, (wallMs - this.anchor.wall) / 1000);
+      const predicted = this.anchor.time + sinceAnchor * this.predictionRate;
+      const reported = this.anchor.time + sinceAnchor * previous.rate;
+      const tolerance = wasPlaying || wasBuffering || stateChanged ? CLOCK_LIMITS.seek : CLOCK_LIMITS.backwards;
+      // The iframe can resume between samples. Allow the video to advance during
+      // that interval; time spent in earlier buffering samples remains frozen.
+      const furthestExpected = wasPlaying ? Math.max(predicted, reported) :
+        previous.rawTime + (wasBuffering && playingState ? elapsed * rate : 0);
+      const forwardJump = fresh && raw - furthestExpected > tolerance;
+      // A forward-moving timestamp behind our wall-clock estimate can be a stall.
+      const fellBehind = wasPlaying && fresh && Math.min(predicted, reported) - raw > tolerance;
       const suspended = wasPlaying && elapsed > CLOCK_LIMITS.suspendedFrame && Math.abs(delta) > 0.16;
       const recovered = wasPlaying && playingState && this.stale && fresh;
-      seek = delta < -(wasPlaying || stateChanged ? CLOCK_LIMITS.seek : CLOCK_LIMITS.backwards) || discontinuity;
-      resync = !seek && (suspended || recovered);
+      seek = delta < -tolerance || forwardJump;
+      resync = !seek && (suspended || recovered || fellBehind);
       backwards = seek && delta < 0;
     }
 

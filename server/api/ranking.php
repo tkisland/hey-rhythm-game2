@@ -47,7 +47,10 @@ try {
     }
     echo json_encode(['ok'=>true]+$result,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
 } catch (RankingError $error) {
-    http_response_code($error->httpStatus);echo json_encode(['ok'=>false,'code'=>$error->errorCode,'message'=>$error->getMessage()],JSON_UNESCAPED_UNICODE);
+    http_response_code($error->httpStatus);
+    $body=['ok'=>false,'code'=>$error->errorCode,'message'=>$error->getMessage()];
+    if($error->retryAfterSeconds!==null)$body['retryAfterSeconds']=$error->retryAfterSeconds;
+    echo json_encode($body,JSON_UNESCAPED_UNICODE);
 } catch (Throwable $error) {
     error_log('Rhythm ranking: '.$error->getMessage());http_response_code(503);
     echo json_encode(['ok'=>false,'code'=>'unavailable','message'=>'ランキングに接続できません。少し待ってから再度お試しください。'],JSON_UNESCAPED_UNICODE);

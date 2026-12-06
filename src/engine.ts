@@ -121,23 +121,26 @@ export class GameEngine {
     }
   }
 
-  advance(time: number, pressed?: ReadonlySet<number>): Hit[] {
+  advance(time: number, pressed?: ReadonlySet<number>, confirmedTime = time): Hit[] {
     const updates: Hit[] = [];
     const previousPressed = this.previousPressed;
+    // The interpolated time is useful for inputs, but a stalled video can still
+    // report PLAYING. Irreversible timeouts need confirmed video progress.
+    const timeoutTime = Math.min(time, confirmedTime);
     if (pressed) this.previousPressed = new Set(pressed);
     for (const note of this.notes) {
       if (note.gimmick === 'box') {
         if (note.state !== 'pending') continue;
-        if (note.boxStarted !== undefined && time - note.boxStarted > BOX_SWEEP_SECONDS + EPSILON) this.resetBox(note);
-        if (!note.boxProgress && time - note.time > BOX_WINDOWS.GOOD + EPSILON) updates.push(this.record(note, 'MISS', time - note.time));
+        if (note.boxStarted !== undefined && timeoutTime - note.boxStarted > BOX_SWEEP_SECONDS + EPSILON) this.resetBox(note);
+        if (!note.boxProgress && timeoutTime - note.time > BOX_WINDOWS.GOOD + EPSILON) updates.push(this.record(note, 'MISS', timeoutTime - note.time));
         continue;
       }
-      if (note.state === 'pending' && time - note.time > WINDOWS.GOOD + EPSILON) {
-        updates.push(this.record(note, 'MISS', time - note.time));
+      if (note.state === 'pending' && timeoutTime - note.time > WINDOWS.GOOD + EPSILON) {
+        updates.push(this.record(note, 'MISS', timeoutTime - note.time));
       }
       if (note.state === 'holding' && note.type === 'hold') {
         const point = note.path?.[note.pathIndex ?? 0];
-        if (point && time - point.time > HOLD_WINDOWS.GOOD + EPSILON) { updates.push(this.record(note, 'MISS', time - point.time)); continue; }
+        if (point && timeoutTime - point.time > HOLD_WINDOWS.GOOD + EPSILON) { updates.push(this.record(note, 'MISS', timeoutTime - point.time)); continue; }
         // Transfer on either the new press, or release of the old key while the next is held.
         // Holding both before the checkpoint alone cannot score it.
         const releasedCurrent = previousPressed.has(playLane(note)) && !pressed?.has(playLane(note));
@@ -147,7 +150,7 @@ export class GameEngine {
           if (POINTS[judgement] < POINTS[note.startJudgement ?? 'MISS']) { note.startJudgement = judgement; note.startError = error; }
           updates.push({judgement, lane: point.lane, errorMs: error * 1000, noteId: note.id, phase: 'move'});
         }
-        if (time - note.endTime > HOLD_WINDOWS.GOOD + EPSILON || (pressed && !pressed.has(playLane(note)))) {
+        if (timeoutTime - note.endTime > HOLD_WINDOWS.GOOD + EPSILON || (pressed && !pressed.has(playLane(note)))) {
           const hit = this.finishHold(note, time);
           updates.push(hit);
         }

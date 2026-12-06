@@ -312,16 +312,18 @@ function showResults(): void {
         share.href=resultShareUrl(song,difficulty,display,id);shareStatus.hidden=true;
       }).catch((error:unknown)=>{
         if(generation!==shareGeneration)return;
-        shareStatus.textContent='画像付き共有を準備できませんでした。曲ページのリンクで共有できます。';
-        retry.hidden=!(error instanceof RankingError && ['connection','unavailable','share_setup','share_busy','share_rate_limit'].includes(error.code));
+        const tooEarly=error instanceof RankingError && error.code==='too_early';
+        shareStatus.textContent=tooEarly?'画像付き共有はプレイ時間の確認後に再試行できます。曲ページのリンクで共有できます。':
+          '画像付き共有を準備できませんでした。曲ページのリンクで共有できます。';
+        retry.hidden=!(error instanceof RankingError && ['too_early','connection','unavailable','share_setup','share_busy','share_rate_limit'].includes(error.code));
       });
     };
     if(eligible){retryShare=prepare;prepare();}
   }
 }
-function readTime(now: number, inputTimeStamp?: number): { time: number; playing: boolean } {
+function readTime(now: number, inputTimeStamp?: number): { time: number; confirmedTime: number; playing: boolean } {
   const chartOffset = previewUid ? 0 : (settings.offset + settings.noteOffset) / 1000;
-  if (!player || failed) return { time: smoothedVideoTime - chartOffset, playing: false };
+  if (!player || failed) return { time: smoothedVideoTime - chartOffset, confirmedTime: videoTime - chartOffset, playing: false };
   try {
     // Also poll state: input cannot score during a state-event delivery delay.
     const observed = player.getPlayerState();
@@ -337,20 +339,21 @@ function readTime(now: number, inputTimeStamp?: number): { time: number; playing
     clockStale = sample.stale;
     if (clockStale !== wasStale) { if (clockStale) sound.cancelPending(); setState(state); }
     const gameTime = sample.time - chartOffset;
+    const confirmedTime = sample.rawTime - chartOffset;
     if (restartTarget !== null) {
       // Time and state arrive independently from the iframe. An old ENDED state
       // must not finish the fresh chart, even if the seek already reports zero.
       if (sample.playing && Math.abs(videoTime - restartTarget) <= 0.5) {
         restartTarget = null; restartTimedOut = false; clock.reset();
         notice.textContent = '最初からライブ開始！';
-        return {time:gameTime,playing:!(calibration.active || songTiming.active)};
+        return {time:gameTime,confirmedTime,playing:!(calibration.active || songTiming.active)};
       }
       if (!restartTimedOut && now > restartDeadline) {
         restartTimedOut = true;
         notice.textContent = restartMessage();
       }
       // A timeout still preserves pending notes; a retry or late seek can recover.
-      return {time:gameTime,playing:false};
+      return {time:gameTime,confirmedTime,playing:false};
     }
     // A genuine replay from the iframe starts a fresh game and ranking session.
     // ENDED alone may reset the playhead; require actual playback near the start.
@@ -373,10 +376,10 @@ function readTime(now: number, inputTimeStamp?: number): { time: number; playing
     }
     if(sample.playing && videoRate!==1 && !engine.finished)ranking?.invalidate('再生速度を変更したプレイは登録できません。通常速度でプレイしてください。');
     const inputDelay = eventDelaySeconds(now, inputTimeStamp, sample.predictionRate, sample.continuousSince);
-    return { time: gameTime - inputDelay, playing: sample.playing && !(calibration.active || songTiming.active) };
+    return { time: gameTime - inputDelay, confirmedTime, playing: sample.playing && !(calibration.active || songTiming.active) };
   } catch {
     showError('プレーヤーの再生時刻を取得できません。ページを再読み込みしてください。');
-    return { time: smoothedVideoTime - chartOffset, playing: false };
+    return { time: smoothedVideoTime - chartOffset, confirmedTime: videoTime - chartOffset, playing: false };
   }
 }
 function setState(next: number): void {
@@ -470,7 +473,7 @@ function hit(lane: number, gesture: InputGesture | undefined, timeStamp: number)
   if (!gesture?.sweepOnly) sound.play(lane);
   if (!sample.playing) return;
   const judgementTime = compensateInput(sample.time, settings.inputOffset);
-  const updates = engine.advance(judgementTime, renderer.pressed);
+  const updates = engine.advance(judgementTime, renderer.pressed, compensateInput(sample.confirmedTime, settings.inputOffset));
   showHits(updates,now);
   const hit = engine.input(lane, judgementTime, gesture);
   if (hit) { lastInputError = hit.errorMs; showHit(hit, now); }
@@ -485,7 +488,7 @@ const unbindInput = bindInput(buttons, hit, (lanes, _reason, timeStamp) => {
   const now = performance.now(), sample = readTime(now, timeStamp);
   if (!sample.playing) { syncHoldSound(false, now); return; }
   const judgementTime = compensateInput(sample.time, settings.inputOffset);
-  showHits(engine.advance(judgementTime, lanes),now);
+  showHits(engine.advance(judgementTime, lanes, compensateInput(sample.confirmedTime, settings.inputOffset)),now);
   released.forEach(lane => engine.release(lane, judgementTime).forEach(result => showHit(result, now)));
   syncHoldSound(true, now);
   showResults();
@@ -657,7 +660,7 @@ function frame(now: number): void {
     ranking?.start();
     lastPlayingChartTime = sample.time;
     const updates = demo ? demo.advance(sample.time,(lane,at)=>{if(sample.time-at<.12)sound.play(lane);})
-      : engine.advance(compensateInput(sample.time, settings.inputOffset), renderer.pressed);
+      : engine.advance(compensateInput(sample.time, settings.inputOffset), renderer.pressed, compensateInput(sample.confirmedTime, settings.inputOffset));
     if(demo)renderer.pressed=demo.pressed;
     showHits(updates,now);
   } else if (restartTarget === null && state === PLAYER_STATE.ENDED && !engine.finished) {
