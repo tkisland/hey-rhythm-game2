@@ -136,6 +136,19 @@ describe('video-anchored interpolation', () => {
     expect(resume).toMatchObject({ time: 12.08, playing: true, seek: false });
     expect(clock.sample(12.08, S.PLAYING, 2116).time).toBeCloseTo(12.096);
   });
+  it('does not invalidate a play when a small late update arrives alongside buffering', () => {
+    const clock = new VideoClock();
+    clock.sample(12, S.PLAYING, 0);
+    clock.sample(12, S.PLAYING, 300);
+    expect(clock.sample(12.02, S.BUFFERING, 490)).toMatchObject({ time: 12.02, playing: false, seek: false, resync: true });
+    expect(clock.sample(12.1, S.BUFFERING, 550)).toMatchObject({ time: 12.1, playing: false, seek: false });
+    expect(clock.sample(12.65, S.PLAYING, 1110)).toMatchObject({ time: 12.65, playing: true, seek: false });
+  });
+  it('still detects an actual forward jump reported with buffering', () => {
+    const clock = new VideoClock();
+    clock.sample(12, S.PLAYING, 0);
+    expect(clock.sample(21, S.BUFFERING, 490)).toMatchObject({ time: 21, playing: false, seek: true, backwards: false });
+  });
   it('bounds prediction when timestamps stop and safely resyncs when they recover', () => {
     const clock = new VideoClock();
     clock.sample(12, S.PLAYING, 0);

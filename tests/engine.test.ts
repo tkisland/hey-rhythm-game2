@@ -40,6 +40,17 @@ describe('judgement and score', () => {
     expect(game.advance(12.16)).toEqual([]);
     expect(game.input(0, 12.16)?.judgement).toBe('GOOD');
   });
+  it('waits for confirmed playback before a MISS and scores delayed judgements in chart order', () => {
+    const game = new GameEngine(chart([[12, 0], [12.2, 1], [12.5, 2]]));
+    game.input(0, 12);
+    expect(game.advance(12.5, undefined, 12.15)).toEqual([]);
+    expect(game.counts.MISS).toBe(0);
+    game.input(2, 12.5);
+    expect(game.advance(12.55, undefined, 12.4)).toMatchObject([{noteId:2,judgement:'MISS'}]);
+    expect(game.maxCombo).toBe(1);
+    expect(game.combo).toBe(1);
+    expect(game.baseScore).toBe(666666);
+  });
   it('positive offset delays the judgement and note arrival against video time', () => {
     const game = new GameEngine(chart([[12, 0]]));
     expect(game.input(0, 12 - 0.2)).toBeNull();

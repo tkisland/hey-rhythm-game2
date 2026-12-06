@@ -98,7 +98,9 @@ test('editor tap and hold recordings compensate input while preserving hold leng
   const tap = data.chart.notes.find((note: any) => note.type === 'tap'), hold = data.chart.notes.find((note: any) => note.type === 'hold');
   expect(tap.time).toBeCloseTo(data.inputs[0].time - 0.1, 2); expect(hold.time).toBeCloseTo(data.inputs[2].time - 0.1, 2); expect(hold.endTime).toBeCloseTo(data.inputs[3].time - 0.1, 2);
   expect(hold.sourceTime).toBe(hold.time); expect(hold.sourceEndTime).toBe(hold.endTime);
-  await page.locator('#try-game').click(); await page.locator('#settings-toggle').click(); await expect(page.locator('#input-offset')).toHaveValue('100'); await expect(page.locator('#sound-delay')).toHaveValue('80');
+  await page.locator('#try-game').click();
+  await expect(page.locator('#restart')).toBeEnabled();
+  await page.locator('#settings-toggle').click(); await expect(page.locator('#input-offset')).toHaveValue('100'); await expect(page.locator('#sound-delay')).toHaveValue('80');
 });
 
 test('queued audio is cancelled on OFF, zero volume, changed delay and restart', async ({ page }) => {

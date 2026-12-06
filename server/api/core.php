@@ -4,9 +4,9 @@ declare(strict_types=1);
 const RH_SCORE_RULES_VERSION = 8;
 
 final class RankingError extends RuntimeException {
-    public function __construct(public int $httpStatus, public string $errorCode, string $message) { parent::__construct($message); }
+    public function __construct(public int $httpStatus, public string $errorCode, string $message, public ?int $retryAfterSeconds=null) { parent::__construct($message); }
 }
-function rh_error(int $status, string $code, string $message): never { throw new RankingError($status,$code,$message); }
+function rh_error(int $status, string $code, string $message, ?int $retryAfterSeconds=null): never { throw new RankingError($status,$code,$message,$retryAfterSeconds); }
 function rh_config_path(): ?string {
     $home=getenv('HOME') ?: '';
     if (preg_match('~^(/home/[^/]+)/~',__DIR__,$match)) $home=$match[1];
@@ -268,11 +268,13 @@ function rh_validated_play(PDO $db,array $data,bool $publicResult=true): array {
     if(!is_string($token)||!preg_match('/^[a-f0-9]{64}$/D',$token))rh_error(400,'invalid_token','このプレイの登録情報を確認できません。');
     $tokenHash=hash('sha256',$token);
     $query=$db->prepare('SELECT * FROM rhythm_sessions WHERE token_hash=? FOR UPDATE');$query->execute([$tokenHash]);$session=$query->fetch();
-    if (!$session || (int)$session['expires_at']<time()) rh_error(410,'expired','登録の有効期限が切れました。もういちどプレイしてください。');
+    $now=time();
+    if (!$session || (int)$session['expires_at']<$now) rh_error(410,'expired','登録の有効期限が切れました。もういちどプレイしてください。');
     $query=$db->prepare('SELECT * FROM rhythm_boards WHERE id=?');$query->execute([$session['board_id']]);$board=$query->fetch();
     if (!$board) rh_error(410,'board_unavailable','このプレイの譜面情報を確認できません。もういちどプレイしてください。');
     if ((int)$board['rules_version']!==RH_SCORE_RULES_VERSION) rh_error(409,'rules_changed','採点ルールが更新されました。ページを読み込み直して再度プレイしてください。');
-    if (time()-(int)$session['issued_at']<(int)$board['minimum_seconds']) rh_error(422,'too_early','プレイ時間を確認できません。最後までプレイしてから登録してください。');
+    $remaining=(int)$board['minimum_seconds']-($now-(int)$session['issued_at']);
+    if ($remaining>0) rh_error(422,'too_early','プレイ時間を確認中です。少し待ってからもう一度お試しください。',$remaining);
     $result=rh_calculate($board['chart_json'],$data['results'] ?? null);
     if (($data['score'] ?? null)!==$result['score'] || ($data['maxCombo'] ?? null)!==$result['maxCombo']) rh_error(422,'score_mismatch','判定結果と点数が一致しません。');
     if($publicResult && rh_is_hidden($db,$tokenHash))rh_error(409,'entry_hidden','この記録は公開されていません。');
